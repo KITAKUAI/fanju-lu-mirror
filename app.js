@@ -496,7 +496,11 @@
           if (parsed && parsed.ts) snapText = '本地快照 ' + new Date(parsed.ts).toLocaleString('zh-CN', { hour12: false });
         }
       } catch (e) { /* 读不到就显示默认文案 */ }
-      els.setLocalInfo.textContent = '待传修改 ' + n + ' 处 · ' + snapText +
+      let syncText = '';
+      if (inShell()) {
+        syncText = syncedToday() ? ' · 今日已同步（每日第一次打开时同步）' : ' · 今日还没同步';
+      }
+      els.setLocalInfo.textContent = '待传修改 ' + n + ' 处 · ' + snapText + syncText +
         (n > 0 && !canEdit() ? '（登录本人账号后可上传）' : '');
     }
     if (els.setUploadNow) {
@@ -596,6 +600,7 @@
   const RECORDS_SNAPSHOT_KEY = 'fanju-records-snapshot-v1';
   const OUTBOX_KEY = 'fanju-outbox-v1';
   function saveRecordsSnapshot() {
+    markSyncedToday();   // 云端记录到达 = 今天已同步（phase 46）
     try {
       if (!window.localStorage) return;
       window.localStorage.setItem(RECORDS_SNAPSHOT_KEY, JSON.stringify({ ts: Date.now(), records }));
@@ -752,6 +757,45 @@
       return parsed && Array.isArray(parsed.items) && parsed.items.length ? parsed.items : null;
     } catch (e) { return null; }
   }
+  const MEDIA_SNAPSHOT_KEY = 'fanju-media-snapshot-v1';
+  function saveMediaSnapshot() {
+    try {
+      if (window.localStorage) {
+        window.localStorage.setItem(MEDIA_SNAPSHOT_KEY, JSON.stringify({ ts: Date.now(), items: mediaItems }));
+      }
+    } catch (e) { /* 存不下就跳过 */ }
+  }
+  function loadMediaSnapshot() {
+    try {
+      if (!window.localStorage) return null;
+      const parsed = JSON.parse(window.localStorage.getItem(MEDIA_SNAPSHOT_KEY) || 'null');
+      return parsed && Array.isArray(parsed.items) && parsed.items.length ? parsed.items : null;
+    } catch (e) { return null; }
+  }
+  const SEQMARKS_SNAPSHOT_KEY = 'fanju-seqmarks-snapshot-v1';
+  function saveSeqMarksSnapshot() {
+    try {
+      if (window.localStorage) {
+        window.localStorage.setItem(SEQMARKS_SNAPSHOT_KEY, JSON.stringify({ ts: Date.now(), marks: sequelMarks }));
+      }
+    } catch (e) { /* 存不下就跳过 */ }
+  }
+  function loadSeqMarksSnapshot() {
+    try {
+      if (!window.localStorage) return null;
+      const parsed = JSON.parse(window.localStorage.getItem(SEQMARKS_SNAPSHOT_KEY) || 'null');
+      return parsed && parsed.marks && typeof parsed.marks === 'object' ? parsed.marks : null;
+    } catch (e) { return null; }
+  }
+  // ---------- 每日只同步一次（phase 46，用户定）：软件版每天第一次打开才连云端 ----------
+  const SYNC_DAY_KEY = 'fanju-last-sync-day';
+  let cloudSkipped = false;   // 今天已同步过且身在软件版时为 true：本日后续打开纯本地
+  function markSyncedToday() {
+    try { window.localStorage.setItem(SYNC_DAY_KEY, todayStr()); } catch (e) { /* 忽略 */ }
+  }
+  function syncedToday() {
+    try { return window.localStorage.getItem(SYNC_DAY_KEY) === todayStr(); } catch (e) { return false; }
+  }
   function mergedWatchlist() {
     const base = (cloudWatchlist || []).map((w) => Object.assign({}, w));
     for (const op of loadPendingOps()) {
@@ -790,7 +834,7 @@
   }
   // 能直写云端的场合：主人本人 + 联网 + 队列里没有攒着的修改（保顺序）。
   function ownerDirect() {
-    return canEdit() && loadPendingOps().length === 0 &&
+    return canEdit() && !cloudSkipped && loadPendingOps().length === 0 &&
       !(typeof navigator !== 'undefined' && navigator.onLine === false);
   }
   let opsFlushing = false;
@@ -870,6 +914,7 @@
     settingsClose2: $('settings-close-2'),
     setSnow: $('set-snow'), setTheme: $('set-theme'),
     setMagic: $('set-magic'), magicCanvas: $('magic-canvas'),
+    setSyncNow: $('set-sync-now'),
     setAccountInfo: $('set-account-info'), setLogin: $('set-login'), setLogout: $('set-logout'),
     setResetLocal: $('set-reset-local'), btnTop: $('btn-top'),
     btnToolsToggle: $('btn-tools-toggle'), toolsBody: $('tools-body'),
@@ -1311,9 +1356,16 @@
     try {
       window.localStorage.removeItem(RECORDS_SNAPSHOT_KEY);
       window.localStorage.removeItem(WATCHLIST_SNAPSHOT_KEY);
+      window.localStorage.removeItem(MEDIA_SNAPSHOT_KEY);
+      window.localStorage.removeItem(SEQMARKS_SNAPSHOT_KEY);
+      window.localStorage.removeItem(SYNC_DAY_KEY);
       window.localStorage.removeItem(OPS_KEY);
     } catch (e) { /* 忽略 */ }
     window.location.reload();
+  });
+  if (els.setSyncNow) els.setSyncNow.addEventListener('click', () => {
+    try { window.localStorage.removeItem(SYNC_DAY_KEY); } catch (e) { /* 忽略 */ }
+    window.location.reload();   // 清掉今日已同步标记后重载 = 强制同步一次
   });
   // 吸顶工具栏的偏移 = 顶栏实际高度（导航展开/收起时跟着变）
   function syncToolsTop() {
@@ -3698,6 +3750,7 @@
       return db.collection('sequel_marks').onSnapshot((snap) => {
         sequelMarks = {};
         snap.docs.forEach((d) => { sequelMarks[d.id] = d.data(); });
+        saveSeqMarksSnapshot();
         renderSequels();
       }, () => {
         sequelMarks = {};
@@ -4174,6 +4227,7 @@
       return db.collection('media_items').onSnapshot((snap) => {
         mediaAvailable = true;
         mediaItems = snap.docs.map((d) => normalizeMediaItem(Object.assign({ id: d.id }, d.data())));
+        saveMediaSnapshot();
         renderMedia();
         if (detailCtx) renderDetail();   // 详情开着时跟着刷新（条目被删则自动关）
         maybeAutoMediaEnrich();   // 条目到位后，若媒体补全数据已取到则自动补全一次（仅主人）
@@ -4609,6 +4663,13 @@
     cloudWatchlist = bootWl;
     watchlist = mergedWatchlist();
   }
+  const bootMedia = loadMediaSnapshot();
+  if (bootMedia) mediaItems = bootMedia;
+  const bootMarks = loadSeqMarksSnapshot();
+  if (bootMarks) sequelMarks = bootMarks;
+  // 软件版每日只同步一次：今天已经同步过，本次打开就不再连云端拉数据，
+  // 全部用本地快照；显式登录或点「立即同步」会解除并强制同步一次。
+  cloudSkipped = inShell() && syncedToday();
   firebase.initializeApp(cfg);
   auth = firebase.auth();
   db = firebase.firestore();
@@ -4642,7 +4703,10 @@
     }
   } catch (e) { /* 不支持持久化的环境忽略 */ }
 
+  let explicitLogin = false;   // phase 46：显式点登录才置位，用于解除每日同步跳过
   function doLogin() {
+    explicitLogin = true;
+    try { window.localStorage.removeItem(SYNC_DAY_KEY); } catch (e) { /* 跳转登录回来后也要能同步 */ }
     const provider = new firebase.auth.GoogleAuthProvider();
     // iOS 把网站加到主屏幕后，独立模式会拦截登录弹窗 → 改走整页跳转登录；
     // 安卓应用壳（FanjuApp UA）里弹窗同样不可靠，一并走跳转。
@@ -4666,6 +4730,7 @@
 
   auth.onAuthStateChanged((user) => {
     currentUser = user;
+    if (user && cloudSkipped && explicitLogin) { cloudSkipped = false; explicitLogin = false; }   // 只有显式登录才解除每日跳过；自动恢复的登录态不算
     if (user) {
       guestChosen = false;          // 登录后清掉游客选择
       accessChoice = 'signed-in';   // 登录本身即满足门禁
@@ -4695,6 +4760,7 @@
       // 登录了其他账号的人是 member：能浏览、能导出，但没有任何修改入口。
       accessMode = isOwner() ? 'owner' : 'member';
       hideNotice();
+      if (!cloudSkipped) {
       probeEnrich();
       probeMediaEnrich();
       probeRenames();
@@ -4722,6 +4788,9 @@
       wlUnsubscribe = subscribeWatchlist();
       seqUnsubscribe = subscribeSequelMarks();
       mediaUnsubscribe = subscribeMediaItems();
+      } else {
+        renderAll();
+      }
     } else {
       // 访客模式：未登录时也尝试公开读取 records 浏览全部目录与统计。
       // 若规则尚未放开公开读，监听会报错 → 回退到原来的登录提示页，不让页面崩。
@@ -4729,6 +4798,7 @@
       // 公开读失败也不许把人赶回登录页。
       accessMode = 'guest';
       renderAll();
+      if (!cloudSkipped) {
       wlGuestUnsubscribe = subscribeWatchlist();
       seqGuestUnsubscribe = subscribeSequelMarks();
       mediaGuestUnsubscribe = subscribeMediaItems();
@@ -4747,6 +4817,9 @@
         setView(state.view);
         maybeLogOpenVisit();   // 公开读失败也算一次打开（身份记为未选择）
       });
+      } else {
+        renderAll();
+      }
     }
     applyAccessUI();
     setView(state.view);
