@@ -1168,3 +1168,42 @@ body.magic-on .brand-spark { animation: sparkPulse 2.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   body.magic-on .brand-spark { animation: none; }
 }
+
+/* ---------- v47：片库工具栏三行 + 魔法特效增强 ---------- */
+.tools-row1 { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.tools-row1 #search {
+  flex: 1; min-width: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 15px;
+  background: var(--input-bg);
+  color: var(--text);
+}
+.tools-row1 .result-count { margin: 0; white-space: nowrap; font-size: 13px; }
+#period-row { display: flex; align-items: center; gap: 8px; }
+#period-row .chip-filter { flex: none; cursor: pointer; font: inherit; }
+
+/* 封面扫光 + 微放大（仅魔法开时） */
+body.magic-on .card-cover, body.magic-on .tile { position: relative; }
+body.magic-on .card-cover img, body.magic-on .tile img { transition: transform .35s ease; }
+body.magic-on .card:hover .card-cover img, body.magic-on .tile:hover img { transform: scale(1.05); }
+body.magic-on .card-cover::after, body.magic-on .tile::after {
+  content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,.45) 50%, transparent 60%);
+  transform: translateX(-130%);
+}
+body.magic-on .card:hover .card-cover::after, body.magic-on .tile:hover::after {
+  transform: translateX(130%); transition: transform .8s ease;
+}
+/* 主页大标题流光（仅魔法开时） */
+body.magic-on .home-title {
+  background: linear-gradient(90deg, var(--accent), #e8a03c, #d63a2a, var(--accent));
+  background-size: 200% 100%;
+  -webkit-background-clip: text; background-clip: text;
+  color: transparent; -webkit-text-fill-color: transparent;
+  animation: titleFlow 1.5s linear infinite;
+}
+@keyframes titleFlow { from { background-position: 0% 0; } to { background-position: 200% 0; } }
+/* 底部导航选中光晕（仅魔法开时） */
+body.magic-on .bn-item.active .bn-svg { filter: drop-shadow(0 0 6px rgba(232,160,60,.9)); }

@@ -271,7 +271,6 @@
     sort: 'date-asc',         // 默认：看完时间从旧到新
     tag: null,                // 当前按标签筛选（null = 不按标签筛）
     catalogueView: 'list',    // 全部目录展示方式：list 列表 | wall 海报墙 | series 系列
-    compactList: false,       // 简洁列表（仅列表视图）：每条只显示片名 + 看完日期
     mediaKind: 'game',        // 媒体视图当前类型：game | novel | manga
     mediaQuery: '',           // 媒体视图的搜索词
     mediaSeriesName: null,    // 媒体视图里打开的系列名（null = 看全部）
@@ -288,14 +287,6 @@
       state.catalogueView = savedView;
     }
   } catch (e) { /* localStorage 不可用时默认列表 */ }
-
-  // 简洁列表开关同样记在 localStorage 里，下次打开保持上次的选择
-  const COMPACT_LIST_KEY = 'fanju-compact-list';
-  try {
-    if (window.localStorage && window.localStorage.getItem(COMPACT_LIST_KEY) === '1') {
-      state.compactList = true;
-    }
-  } catch (e) { /* localStorage 不可用时默认关 */ }
 
   // ---------- 深色模式 ----------
   // 主题存在 localStorage('fanju-theme')；index.html 里有段内联脚本在样式加载前
@@ -381,9 +372,9 @@
   }
   function applySnow() { if (snowOn) startSnow(); else stopSnow(); }
 
-  // ---------- 魔法特效（phase 44）：星尘微光，默认关，尊重减少动态 ----------
-  let magicOn = false;
-  try { magicOn = window.localStorage.getItem('fanju-magic') === '1'; } catch (e) { magicOn = false; }
+  // ---------- 魔法特效（phase 44；v47 改默认开）：星尘微光，尊重减少动态 ----------
+  let magicOn = true;
+  try { magicOn = window.localStorage.getItem('fanju-magic') !== '0'; } catch (e) { magicOn = true; }
   let magicRunning = false, magicRaf = 0, magicCtx = null, magicDots = [];
   function reducedMotion() {
     try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
@@ -917,7 +908,6 @@
     setSyncNow: $('set-sync-now'),
     setAccountInfo: $('set-account-info'), setLogin: $('set-login'), setLogout: $('set-logout'),
     setResetLocal: $('set-reset-local'), btnTop: $('btn-top'),
-    btnToolsToggle: $('btn-tools-toggle'), toolsBody: $('tools-body'),
     btnSeasonToolsToggle: $('btn-season-tools-toggle'), seasonToolsBody: $('season-tools-body'),
     setVisits: $('set-visits'), setRowVisits: $('set-row-visits'),
     setStartHome: $('set-start-home'), setStartCatalogue: $('set-start-catalogue'),
@@ -952,7 +942,6 @@
     randomHint: $('random-hint'),
     btnRandom: $('btn-random'), randomResult: $('random-result'),
     btnFiltersToggle: $('btn-filters-toggle'), filtersBody: $('filters-body'),
-    btnCompact: $('btn-compact'),
     wlAddBox: $('wl-add-box'), wlName: $('wl-name'), wlNote: $('wl-note'),
     btnWlAdd: $('btn-wl-add'), wlList: $('wl-list'), wlEmpty: $('wl-empty'),
     wlCountText: $('wl-count-text'),
@@ -1375,14 +1364,8 @@
   window.addEventListener('resize', syncToolsTop);
   syncToolsTop();
   // ---------- 工具栏展开/收起（phase 30） ----------
-  let toolsCollapsed = false;
   let seasonToolsCollapsed = false;
   function applyToolsCollapsed() {
-    if (els.toolsBody) els.toolsBody.classList.toggle('hidden', toolsCollapsed);
-    if (els.btnToolsToggle) {
-      els.btnToolsToggle.textContent = toolsCollapsed ? '展开 ▾' : '收起 ▴';
-      els.btnToolsToggle.setAttribute('aria-expanded', toolsCollapsed ? 'false' : 'true');
-    }
     if (els.seasonToolsBody) els.seasonToolsBody.classList.toggle('hidden', seasonToolsCollapsed);
     if (els.btnSeasonToolsToggle) {
       els.btnSeasonToolsToggle.textContent = seasonToolsCollapsed ? '展开 ▾' : '收起 ▴';
@@ -1390,10 +1373,6 @@
     }
     syncToolsTop();
   }
-  if (els.btnToolsToggle) els.btnToolsToggle.addEventListener('click', () => {
-    toolsCollapsed = !toolsCollapsed;
-    applyToolsCollapsed();
-  });
   if (els.btnSeasonToolsToggle) els.btnSeasonToolsToggle.addEventListener('click', () => {
     seasonToolsCollapsed = !seasonToolsCollapsed;
     applyToolsCollapsed();
@@ -1410,7 +1389,6 @@
     const y = window.scrollY || 0;
     if (els.btnTop) els.btnTop.classList.toggle('hidden', y < 600);
     if (y > lastScrollY + 8 && y > 180) {
-      if (!toolsCollapsed) { toolsCollapsed = true; applyToolsCollapsed(); }
       if (!seasonToolsCollapsed) { seasonToolsCollapsed = true; applyToolsCollapsed(); }
     }
     lastScrollY = y;
@@ -1659,15 +1637,6 @@
     ).join('');
   }
 
-  // 简洁列表的一行：只留片名和看完日期（没有具体日期的老记录显示时期），
-  // 点行照样打开详情面板。
-  function compactRowHTML(r) {
-    const when = r.date || r.status || '';
-    return '<div class="compact-row clickable" data-compact="' + esc(r.id) + '">' +
-      '<span class="compact-name">' + esc(r.name) + '</span>' +
-      (when ? '<span class="compact-date">' + esc(when) + '</span>' : '') + '</div>';
-  }
-
   function renderCatalogue() {
     const list = filteredRecords();
     const wallMode = state.catalogueView === 'wall';
@@ -1685,13 +1654,6 @@
     els.btnViewSeries.classList.toggle('active', seriesMode);
     els.cards.classList.toggle('hidden', wallMode);
     els.wall.classList.toggle('hidden', !wallMode);
-    // 简洁列表只作用于普通列表视图（海报墙 / 系列不受影响）
-    const compactMode = state.compactList && !wallMode && !seriesMode;
-    els.cards.classList.toggle('compact-list', compactMode);
-    if (els.btnCompact) {
-      els.btnCompact.classList.toggle('active', state.compactList);
-      els.btnCompact.setAttribute('aria-pressed', state.compactList ? 'true' : 'false');
-    }
     if (seriesMode) {
       // 系列视图：每条记录都归入所属系列——多部折叠成一张系列砖，
       // 单作就是以自己为名的单成员系列砖；点砖进系列详情看成员卡。
@@ -1709,12 +1671,6 @@
       els.wall.querySelectorAll('[data-tile]').forEach((tile) => {
         tile.addEventListener('click', () => openRecordDetail(tile.getAttribute('data-tile')));
       });
-    } else if (compactMode) {
-      els.wall.innerHTML = '';
-      els.cards.innerHTML = list.map(compactRowHTML).join('');
-      els.cards.querySelectorAll('[data-compact]').forEach((row) => {
-        row.addEventListener('click', () => openRecordDetail(row.getAttribute('data-compact')));
-      });
     } else {
       els.wall.innerHTML = '';
       els.cards.innerHTML = list.map(cardHTML).join('');
@@ -1731,26 +1687,6 @@
   els.btnViewList.addEventListener('click', () => setCatalogueView('list'));
   els.btnViewWall.addEventListener('click', () => setCatalogueView('wall'));
   els.btnViewSeries.addEventListener('click', () => setCatalogueView('series'));
-
-  // 简洁列表开关（筛选按钮旁边）：打开时若不在列表视图，先切回列表；
-  // 选择记到 localStorage，随时点随时切换。
-  if (els.btnCompact) {
-    els.btnCompact.addEventListener('click', () => {
-      state.compactList = !state.compactList;
-      try {
-        if (window.localStorage) {
-          window.localStorage.setItem(COMPACT_LIST_KEY, state.compactList ? '1' : '0');
-        }
-      } catch (e) { /* 存不下就只在本次会话内生效 */ }
-      if (state.compactList && state.catalogueView !== 'list') {
-        state.catalogueView = 'list';
-        try {
-          if (window.localStorage) window.localStorage.setItem(CATALOGUE_VIEW_KEY, 'list');
-        } catch (e) { /* 忽略 */ }
-      }
-      renderCatalogue();
-    });
-  }
 
   // ---------- 系列详情 ----------
   // 系列成员排序：首播升序（无首播最后），再按看完日期升序（无日期最后）。
@@ -2183,14 +2119,11 @@
     if (saved === '1') filtersCollapsed = true;
     else if (saved === '0') filtersCollapsed = false;
   } catch (e) { /* localStorage 不可用时按第一次打开处理 */ }
-  if (filtersCollapsed === null) {
-    filtersCollapsed = !!(window.matchMedia &&
-      window.matchMedia('(max-width: 640px)').matches);
-  }
+  if (filtersCollapsed === null) filtersCollapsed = true; // v47：标签筛选默认收起，点「筛选」才展开
   function applyFiltersCollapsed() {
     if (!els.filtersBody || !els.btnFiltersToggle) return;
     els.filtersBody.classList.toggle('hidden', filtersCollapsed);
-    els.btnFiltersToggle.textContent = filtersCollapsed ? '筛选 ▴' : '筛选 ▾';
+    els.btnFiltersToggle.textContent = filtersCollapsed ? '筛选 ▾' : '筛选 ▴';
     els.btnFiltersToggle.setAttribute('aria-expanded', filtersCollapsed ? 'false' : 'true');
   }
   els.btnFiltersToggle.addEventListener('click', () => {
@@ -2574,12 +2507,13 @@
   function renderStats() {
     const s = computeStats(records);
     countUp($('stat-records'), s.records, 0);
-    countUp($('stat-titles'), s.titles, 0);
     countUp($('stat-episodes'), s.episodes, 0);
     countUp($('stat-rewatch'), s.rewatches, 0);
-    countUp($('stat-favorites'), s.favorites, 0);
+    countUp($('stat-fav-count'), s.favorites, 0);
     countUp($('stat-likes'), s.likes, 0);
     countUp($('stat-dislikes'), s.dislikes, 0);
+    const statMediaEl = $('stat-media');
+    if (statMediaEl) statMediaEl.textContent = String(mediaItems.length);
 
     const periodKeys = sortPeriods(Object.keys(s.perPeriod));
     const maxP = Math.max(1, ...periodKeys.map((p) => s.perPeriod[p]));

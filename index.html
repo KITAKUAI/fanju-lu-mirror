@@ -112,13 +112,12 @@
   <!-- 全部目录 -->
   <section id="view-catalogue" class="hidden">
     <div class="sticky-tools" id="catalogue-tools">
-      <div class="tools-slim">
+      <div class="tools-row1">
         <input id="search" type="search" placeholder="搜索片名…" autocomplete="off">
         <p id="result-count" class="result-count"></p>
-        <button id="btn-tools-toggle" class="btn btn-ghost" aria-expanded="true">收起 ▴</button>
       </div>
-      <div id="tools-body">
       <div class="toolbar">
+        <button id="btn-add" class="btn btn-primary">＋ 记一部</button>
         <select id="sort">
         <option value="date-asc" selected>看完日期 · 旧 → 新</option>
         <option value="date-desc">看完日期 · 新 → 旧</option>
@@ -128,19 +127,14 @@
         <option value="eps-asc">集数 · 少 → 多</option>
         <option value="name">片名</option>
       </select>
-      <button id="btn-add" class="btn btn-primary">＋ 记一部</button>
-      <span class="view-toggle" role="group" aria-label="全部目录视图切换">
+        <span class="view-toggle" role="group" aria-label="全部目录视图切换">
         <button id="btn-view-list" class="btn btn-toggle active"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg> 列表</button>
         <button id="btn-view-wall" class="btn btn-toggle"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg> 海报墙</button>
         <button id="btn-view-series" class="btn btn-toggle"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg> 系列</button>
       </span>
-    </div>
-    <div class="filters-bar">
-      <button id="btn-compact" class="btn btn-ghost filters-toggle" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg> 简洁</button>
-      <button id="btn-filters-toggle" class="btn btn-ghost filters-toggle" aria-expanded="true">筛选 ▾</button>
-    </div>
-    <div id="period-row">
-      <div id="period-filters" class="chips">
+      </div>
+      <div id="period-row">
+        <div id="period-filters" class="chips">
         <button class="chip active" data-period="all">全部</button>
         <button class="chip" data-period="2019~2023">2019~2023</button>
         <button class="chip" data-period="2024">2024</button>
@@ -148,10 +142,10 @@
         <button class="chip" data-period="2026">2026</button>
         <button class="chip" data-period="rewatch">二刷</button>
       </div>
-    </div>
-    <div id="filters-body">
-      <div id="tag-filters" class="chips tag-filter-row hidden"></div>
-    </div>
+        <button id="btn-filters-toggle" class="chip chip-filter" aria-expanded="false">筛选 ▾</button>
+      </div>
+      <div id="filters-body" class="hidden">
+        <div id="tag-filters" class="chips tag-filter-row hidden"></div>
       </div>
     </div>
     <div id="seed-box" class="seed-box hidden">
@@ -267,13 +261,6 @@
         <span class="stat-chip">赞 <b id="stat-likes">0</b></span>
         <span class="stat-chip">踩 <b id="stat-dislikes">0</b></span>
       </div>
-    </div>
-      <div class="stat-card"><div class="stat-ico"><svg class="stat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l4 6-10 12L2 9Z"/><path d="M11 3 8 9l4 12 4-12-3-6"/><path d="M2 9h20"/></svg></div><div id="stat-titles" class="stat-num">–</div><div class="stat-label">不同作品</div></div>
-      <div class="stat-card"><div class="stat-ico"><svg class="stat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><polyline points="17 2 12 7 7 2"/></svg></div><div id="stat-episodes" class="stat-num">–</div><div class="stat-label">总集数</div></div>
-      <div class="stat-card"><div class="stat-ico"><svg class="stat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg></div><div id="stat-rewatch" class="stat-num">–</div><div class="stat-label">二刷</div></div>
-      <div class="stat-card"><div class="stat-ico"><svg class="stat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></div><div id="stat-favorites" class="stat-num">–</div><div class="stat-label">收藏数量</div></div>
-      <div class="stat-card"><div class="stat-ico"><svg class="stat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg></div><div id="stat-likes" class="stat-num">–</div><div class="stat-label">赞</div></div>
-      <div class="stat-card"><div class="stat-ico"><svg class="stat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></div><div id="stat-dislikes" class="stat-num">–</div><div class="stat-label">踩</div></div>
     </div>
 
     <div class="stat-section tint-1">
@@ -457,7 +444,7 @@
         </span>
       </div>
       <button id="settings-close-2" class="btn btn-primary settings-close-bottom">关闭</button>
-      <p class="settings-version">番剧录 v46</p>
+      <p class="settings-version">番剧录 v47</p>
     </div>
   </div>
 </div>
