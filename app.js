@@ -1093,6 +1093,9 @@
   });
 
   function setView(view) {
+    // phase 31 补：设置面板开着时点底部导航/二级条切换栏目，设置自动关掉，
+    // 不用先手动关设置再切换（用户在镜像站试用时提出）。
+    closeSettings();
     // 门禁：还没选登录方式时，全部目录/统计/收藏/想看等进不去——留在主页并提示先选
     if ((view === 'catalogue' || view === 'stats' || view === 'favorites' || view === 'watchlist' ||
          view === 'unfinished' || view === 'sequels' || view === 'seasons' || view === 'series' ||
