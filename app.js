@@ -262,7 +262,7 @@
   // 访问模式：preview=本地预览 / pending=云端模式等待判定 / owner=主人本人登录（可读写）
   //          member=登录了其他账号（只读，与访客一致）/ guest=未登录只读浏览
   //          login=访客读取不可用，回退到登录提示
-  let accessMode = isPlaceholder ? 'preview' : 'pending';
+  let accessMode = isPlaceholder ? 'preview' : 'guest';   // phase 45：云端模式起步就是游客可浏览，登录态随后由 auth 回调升级
 
   const state = {
     view: 'home',
@@ -582,8 +582,10 @@
     } catch (e) { /* 忽略存储失败 */ }
   }
   function gateOpen() {
-    // 软件版永远先进内容，门禁不拦；网页版维持「选过登录方式或已登录」才放行
-    return isPlaceholder || inShell() || !!currentUser || accessChoice !== 'undecided';
+    // phase 45：登录门禁页已删除（用户觉得进站先撞一堵登录墙没用）——
+    // 任何平台打开都直接进内容，未登录 = 游客只读（网页）/ 本地模式（软件），
+    // 登录入口只留在主页面板、顶栏与设置里，不再拦路。
+    return true;
   }
 
   // ---------- 本地数据快照与离线待传队列 ----------
@@ -841,8 +843,8 @@
     uploadBanner: $('upload-banner'), uploadBannerText: $('upload-banner-text'),
     btnUploadNow: $('btn-upload-now'), btnUploadLater: $('btn-upload-later'),
     homeGuestSub: $('home-guest-sub'),
-    btnLogin: $('btn-login'), btnLogin2: $('btn-login-2'), btnLogout: $('btn-logout'),
-    viewLogin: $('view-login'), viewHome: $('view-home'),
+    btnLogin: $('btn-login'), btnLogout: $('btn-logout'),
+    viewHome: $('view-home'),
     viewCatalogue: $('view-catalogue'), viewStats: $('view-stats'),
     viewFavorites: $('view-favorites'), viewVisits: $('view-visits'),
     viewWatchlist: $('view-watchlist'),
@@ -1065,7 +1067,6 @@
     els.mediaKindNovel.classList.toggle('active', state.mediaKind === 'novel');
     els.mediaKindManga.classList.toggle('active', state.mediaKind === 'manga');
     const browse = canBrowse();
-    els.viewLogin.classList.toggle('hidden', browse);
     els.viewHome.classList.toggle('hidden', !browse || view !== 'home');
     els.viewCatalogue.classList.toggle('hidden', !browse || view !== 'catalogue');
     els.viewStats.classList.toggle('hidden', !browse || view !== 'stats');
@@ -1383,12 +1384,8 @@
   // 「重新选择登录方式」：清掉当前选择回到未选状态（全部目录/统计重新锁定）。
   // 已登录时顺带退出登录；游客时只清本地选择。
   function rechooseAccess() {
-    accessChoice = 'undecided';
+    accessChoice = 'guest';
     guestChosen = false;
-    if (inShell()) {
-      // 软件版没有「锁回去」这回事：重新选择后仍以本地访客身份先进内容
-      accessChoice = 'guest';
-    }
     persistAccessChoice();
     if (currentUser && auth) auth.signOut();
     state.view = 'home';
@@ -1396,7 +1393,7 @@
     applyView();
     showNotice(inShell()
       ? '已退出登录，现在是本地访客模式：可以继续浏览和记番（存本机）。'
-      : '已退出当前登录方式，请重新选择：本人用 Google 登录，或游客登录（可先在本地记番）。');
+      : '已退出登录，现在是游客模式：可以继续浏览；想记番、改记录时再用 Google 登录。');
   }
   els.btnRechooseGuest.addEventListener('click', rechooseAccess);
   els.btnRechooseUser.addEventListener('click', rechooseAccess);
@@ -4656,15 +4653,13 @@
     p.catch((err) => alert('登录失败：' + err.message));
   }
   els.btnLogin.addEventListener('click', doLogin);
-  els.btnLogin2.addEventListener('click', doLogin);
   els.btnLoginHome.addEventListener('click', doLogin);
   els.btnLoginHome2.addEventListener('click', doLogin);
   els.btnLogout.addEventListener('click', () => {
     // 退出登录 = 回到「未选登录方式」：清掉游客选择，全部目录/统计重新锁定
     // （软件版例外：退回本地访客模式，内容照常进）
-    accessChoice = 'undecided';
+    accessChoice = 'guest';
     guestChosen = false;
-    if (inShell()) accessChoice = 'guest';
     persistAccessChoice();
     auth.signOut();
   });
@@ -4732,13 +4727,8 @@
       // 若规则尚未放开公开读，监听会报错 → 回退到原来的登录提示页，不让页面崩。
       // 软件版例外：先进内容——身份直接算本地访客、数据先用本地快照顶着，
       // 公开读失败也不许把人赶回登录页。
-      accessMode = 'pending';
-      if (inShell()) {
-        accessMode = 'guest';
-      } else {
-        records = [];
-        renderAll();
-      }
+      accessMode = 'guest';
+      renderAll();
       wlGuestUnsubscribe = subscribeWatchlist();
       seqGuestUnsubscribe = subscribeSequelMarks();
       mediaGuestUnsubscribe = subscribeMediaItems();
@@ -4752,8 +4742,7 @@
         setView(state.view);
         maybeLogOpenVisit();   // 访客会话开始：记一条「打开」
       }, () => {
-        accessMode = inShell() ? 'guest' : 'login';
-        if (!inShell()) records = [];
+        accessMode = 'guest';   // 公开读失败也不回登录墙：保留已有数据/快照继续浏览
         renderAll();
         setView(state.view);
         maybeLogOpenVisit();   // 公开读失败也算一次打开（身份记为未选择）
