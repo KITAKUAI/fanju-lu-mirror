@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>番剧录</title>
+<meta name="description" content="我的个人追番全部目录与统计">
+<meta name="theme-color" content="#fff8f1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script>
+  // 深色模式：在样式加载前先定下主题，避免闪烁。优先用记下的选择，
+  // 第一次打开则跟随系统 prefers-color-scheme。app.js 里有同一个键的切换逻辑。
+  try {
+    var savedTheme = window.localStorage && window.localStorage.getItem('fanju-theme');
+    var theme = savedTheme || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    document.documentElement.setAttribute('data-theme', theme);
+  } catch (e) { /* localStorage 不可用就保持默认浅色 */ }
+</script>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="app-header">
+  <div class="header-inner">
+    <div class="brand" id="brand-home" title="回到主页"><img class="brand-icon-img" src="icon-192.png" alt=""><h1>番剧录</h1><span class="brand-spark">✦</span></div>
+    <div class="auth-area">
+      <button id="btn-theme" class="btn btn-ghost btn-theme" title="切换深色 / 浅色模式">🌙</button>
+      <span id="readonly-badge" class="readonly-badge hidden">本地模式</span>
+      <span id="user-info" class="user-info hidden"></span>
+      <button id="btn-login" class="btn btn-primary hidden">用 Google 登录</button>
+      <button id="btn-logout" class="btn btn-ghost hidden">退出</button>
+    </div>
+  </div>
+</header>
+
+<div id="notice-bar" class="notice hidden"></div>
+<div id="upload-banner" class="notice upload-banner hidden">
+  <span id="upload-banner-text"></span>
+  <span class="upload-banner-actions">
+    <button id="btn-upload-now" class="btn btn-primary">上传到云端</button>
+    <button id="btn-upload-later" class="btn btn-ghost">先不</button>
+  </span>
+</div>
+
+<main>
+  <!-- 二级导航（phase 31 重构）：收藏库 / 发现 各一组，只在对应大区显示 -->
+  <div id="lib-subbar" class="subbar hidden">
+    <button id="lib-chip-catalogue" class="subchip">全部</button>
+    <button id="lib-chip-unfinished" class="subchip">没看完<span id="unf-tab-count"></span></button>
+    <button id="lib-chip-favorites" class="subchip">收藏<span id="fav-tab-count"></span></button>
+    <button id="lib-chip-watchlist" class="subchip">想看</button>
+    <button id="lib-chip-media" class="subchip">其他收藏</button>
+  </div>
+  <div id="dis-subbar" class="subbar hidden">
+    <button id="dis-chip-seasons" class="subchip">新番导视</button>
+    <button id="dis-chip-sequels" class="subchip">续集待看<span id="seq-tab-count"></span></button>
+  </div>
+  <!-- 未登录时（仅云端模式显示） -->
+  <section id="view-login" class="login-view hidden">
+    <div class="login-card">
+      <h2>登录后可以编辑番剧录</h2>
+      <p>数据保存在云端，手机、平板、电脑打开都是同一份。未登录时也可以浏览全部目录和统计，还能先在本地记番。</p>
+      <button id="btn-login-2" class="btn btn-primary btn-large">用 Google 登录</button>
+    </div>
+  </section>
+
+  <!-- 主页（打开应用时的默认视图） -->
+  <section id="view-home" class="hidden">
+    <div class="home-hero">
+      <h2 class="home-title">番剧录</h2>
+      <p class="home-sub">看完的每一部，都记在这里了。今日も頑張ろうね！</p>
+      <div class="home-actions">
+        <button id="btn-go-catalogue" class="btn btn-primary btn-large">📚 进入全部目录</button>
+        <button id="btn-go-stats" class="btn btn-ghost btn-large">📊 查看统计</button>
+        <button id="btn-add-home" class="btn btn-ghost btn-large hidden">＋ 记一部</button>
+      </div>
+      <!-- 登录方式（仅云端模式、按登录状态切换内容） -->
+      <div id="home-auth-panel" class="home-auth hidden">
+        <div id="home-auth-signedout">
+          <p class="home-auth-title">选择登录方式</p>
+          <p class="home-auth-sub">主人用 Google 登录后可以记新番、改记录并同步云端；游客登录可以浏览，也能先在本地记番。</p>
+          <div class="home-auth-actions">
+            <button id="btn-login-home" class="btn btn-primary btn-large">用 Google 登录</button>
+            <button id="btn-guest-home" class="btn btn-ghost btn-large">游客登录</button>
+          </div>
+        </div>
+        <div id="home-auth-guest" class="hidden">
+          <p class="home-auth-title">👤 游客模式 <span class="readonly-badge">本地可编辑</span></p>
+          <p class="home-auth-sub" id="home-guest-sub">你正在以游客身份浏览，只能看全部目录和统计，不能新增或修改记录。</p>
+          <div class="home-auth-actions">
+            <button id="btn-login-home-2" class="btn btn-primary">用 Google 登录</button>
+            <button id="btn-rechoose-guest" class="btn btn-ghost">重新选择登录方式</button>
+          </div>
+        </div>
+        <div id="home-auth-signedin" class="hidden">
+          <p class="home-auth-title">已登录：<span id="home-user-info"></span><span id="home-member-badge" class="readonly-badge hidden">本地可编辑</span></p>
+          <p class="home-auth-sub" id="home-auth-sub"></p>
+          <div class="home-auth-actions">
+            <button id="btn-rechoose-user" class="btn btn-ghost">重新选择登录方式</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 开播纪念日（有匹配才显示，内容由 app.js 渲染） -->
+    <div id="home-anniversaries"></div>
+
+    <!-- 随机重温（未登录不可用，按钮禁用与提示由 app.js 按登录状态切换） -->
+    <div class="home-random">
+      <button id="btn-random" class="btn btn-ghost btn-large">🎲 随机抽一部重温</button>
+      <p id="random-hint" class="random-hint hidden">🔒 登录后可用（游客模式不能用随机重温）</p>
+      <div id="random-result"></div>
+    </div>
+  </section>
+
+  <!-- 全部目录 -->
+  <section id="view-catalogue" class="hidden">
+    <div class="sticky-tools" id="catalogue-tools">
+      <div class="tools-slim">
+        <input id="search" type="search" placeholder="搜索片名…" autocomplete="off">
+        <p id="result-count" class="result-count"></p>
+        <button id="btn-tools-toggle" class="btn btn-ghost" aria-expanded="true">收起 ▴</button>
+      </div>
+      <div id="tools-body">
+      <div class="toolbar">
+        <select id="sort">
+        <option value="date-asc" selected>看完日期 · 旧 → 新</option>
+        <option value="date-desc">看完日期 · 新 → 旧</option>
+        <option value="release-desc">首播 · 新 → 旧</option>
+        <option value="release-asc">首播 · 旧 → 新</option>
+        <option value="eps-desc">集数 · 多 → 少</option>
+        <option value="eps-asc">集数 · 少 → 多</option>
+        <option value="name">片名</option>
+      </select>
+      <button id="btn-add" class="btn btn-primary">＋ 记一部</button>
+      <span class="view-toggle" role="group" aria-label="全部目录视图切换">
+        <button id="btn-view-list" class="btn btn-toggle active">☰ 列表</button>
+        <button id="btn-view-wall" class="btn btn-toggle">▦ 海报墙</button>
+        <button id="btn-view-series" class="btn btn-toggle">🗂 系列</button>
+      </span>
+    </div>
+    <div class="filters-bar">
+      <button id="btn-compact" class="btn btn-ghost filters-toggle" aria-pressed="false">📄 简洁</button>
+      <button id="btn-filters-toggle" class="btn btn-ghost filters-toggle" aria-expanded="true">筛选 ▾</button>
+    </div>
+    <div id="filters-body">
+      <div id="period-filters" class="chips">
+        <button class="chip active" data-period="all">全部</button>
+        <button class="chip" data-period="2019~2023">2019~2023</button>
+        <button class="chip" data-period="2024">2024</button>
+        <button class="chip" data-period="2025">2025</button>
+        <button class="chip" data-period="2026">2026</button>
+        <button class="chip" data-period="rewatch">二刷</button>
+      </div>
+      <div id="tag-filters" class="chips tag-filter-row hidden"></div>
+    </div>
+      </div>
+    </div>
+    <div id="seed-box" class="seed-box hidden">
+      <p>云端还是空的。把内置的 364 条初始记录一次导入吗？</p>
+      <button id="btn-seed" class="btn btn-primary">导入初始数据（364 条）</button>
+    </div>
+    <div id="cards" class="cards"></div>
+    <div id="wall" class="wall hidden"></div>
+    <p id="empty-tip" class="empty-tip hidden">没有符合条件的记录。</p>
+  </section>
+
+  <!-- 想看清单 -->
+  <section id="view-watchlist" class="hidden">
+    <div id="wl-add-box" class="wl-add hidden">
+      <input id="wl-name" type="text" maxlength="120" placeholder="想看的番名，例如：葬送的芙莉莲 第二季">
+      <input id="wl-note" type="text" maxlength="200" placeholder="备注（可留空）">
+      <button id="btn-wl-add" class="btn btn-primary">＋ 加入想看</button>
+    </div>
+    <p id="wl-count-text" class="result-count"></p>
+    <div id="wl-list" class="wl-list"></div>
+    <p id="wl-empty" class="empty-tip hidden">想看清单是空的。</p>
+  </section>
+
+  <!-- 没看完 -->
+  <section id="view-unfinished" class="hidden">
+    <p id="unf-count-text" class="result-count"></p>
+    <div id="unf-cards" class="cards"></div>
+    <p id="unf-empty" class="empty-tip hidden">没有没看完的番。</p>
+  </section>
+
+  <!-- 续集待看 -->
+  <section id="view-sequels" class="hidden">
+    <p id="seq-count-text" class="result-count"></p>
+    <div id="seq-groups"></div>
+    <p id="seq-empty" class="empty-tip hidden">没有待看的续集。</p>
+  </section>
+
+  <!-- 新番导视 -->
+  <section id="view-seasons" class="hidden">
+    <div class="sticky-tools" id="season-tools">
+      <div class="tools-slim">
+        <span class="tools-slim-title">新番导视</span>
+        <p id="season-count-text" class="result-count"></p>
+        <button id="btn-season-tools-toggle" class="btn btn-ghost" aria-expanded="true">收起 ▴</button>
+      </div>
+      <div id="season-tools-body">
+      <div id="season-pills" class="chips"></div>
+      <button id="btn-guide-tags-toggle" class="btn btn-ghost filters-toggle hidden" aria-expanded="true">标签 ▾</button>
+      <div id="season-tag-filters" class="chips tag-filter-row hidden"></div>
+      </div>
+    </div>
+    <div id="season-cards" class="cards"></div>
+    <p id="season-empty" class="empty-tip hidden">这一季还没有数据。</p>
+  </section>
+
+  <!-- 系列详情（从全部目录「系列」视图点封面进来） -->
+  <section id="view-series" class="hidden">
+    <div class="series-head">
+      <button id="btn-series-back" class="btn btn-ghost">← 返回全部目录</button>
+      <h3 id="series-title" class="series-title"></h3>
+      <span id="series-count-text" class="result-count"></span>
+    </div>
+    <div id="series-cards" class="cards"></div>
+  </section>
+
+  <!-- 媒体（GalGame / 小说 / 漫画共用一个视图，按当前页签的 kind 渲染） -->
+  <section id="view-media" class="hidden">
+    <div class="subbar subbar-in">
+      <button id="media-kind-game" class="subchip">GalGame</button>
+      <button id="media-kind-novel" class="subchip">小说</button>
+      <button id="media-kind-manga" class="subchip">漫画</button>
+    </div>
+    <div class="toolbar">
+      <input id="media-search" type="search" placeholder="搜索名称…" autocomplete="off">
+      <button id="btn-media-add" class="btn btn-primary">＋ 记一条</button>
+    </div>
+    <div id="media-series-head" class="series-head hidden">
+      <button id="btn-media-series-back" class="btn btn-ghost">← 返回全部</button>
+      <h3 id="media-series-title" class="series-title"></h3>
+    </div>
+    <p id="media-count-text" class="result-count"></p>
+    <div id="media-cards" class="cards"></div>
+    <p id="media-empty" class="empty-tip hidden">这里还空着。</p>
+  </section>
+
+  <!-- 收藏 -->
+  <section id="view-favorites" class="hidden">
+    <p id="fav-count-text" class="result-count"></p>
+    <div id="fav-cards" class="cards"></div>
+    <p id="fav-empty" class="empty-tip hidden">暂无收藏。</p>
+  </section>
+
+  <!-- 统计 -->
+  <section id="view-stats" class="hidden">
+    <div class="stat-grid">
+      <div class="stat-card"><div class="stat-ico">🎞️</div><div id="stat-records" class="stat-num">–</div><div class="stat-label">总记录</div></div>
+      <div class="stat-card"><div class="stat-ico">💎</div><div id="stat-titles" class="stat-num">–</div><div class="stat-label">不同作品</div></div>
+      <div class="stat-card"><div class="stat-ico">📺</div><div id="stat-episodes" class="stat-num">–</div><div class="stat-label">总集数</div></div>
+      <div class="stat-card"><div class="stat-ico">🔁</div><div id="stat-rewatch" class="stat-num">–</div><div class="stat-label">二刷</div></div>
+      <div class="stat-card"><div class="stat-ico">⭐</div><div id="stat-favorites" class="stat-num">–</div><div class="stat-label">收藏数量</div></div>
+      <div class="stat-card"><div class="stat-ico">🌟</div><div id="stat-rating-avg" class="stat-num">–</div><div class="stat-label">平均评分</div></div>
+      <div class="stat-card"><div class="stat-ico">📝</div><div id="stat-rating-count" class="stat-num">–</div><div class="stat-label">已评分</div></div>
+    </div>
+
+    <div class="stat-section tint-1">
+      <h3 class="section-title"><span class="sec-ico">🗓️</span>各时期数量</h3>
+      <div class="period-flex">
+        <div id="period-donut" class="donut-wrap"></div>
+        <div id="period-stats" class="period-bars"></div>
+      </div>
+    </div>
+
+    <div class="stat-section tint-2">
+      <h3 class="section-title"><span class="sec-ico">📈</span>月度节奏</h3>
+      <div id="monthly-chart" class="monthly-chart"></div>
+    </div>
+
+    <div class="stat-section tint-3">
+      <h3 class="section-title"><span class="sec-ico">🎬</span>最长篇 Top 10</h3>
+      <ol id="longest-list" class="longest-list"></ol>
+    </div>
+
+    <div class="stat-section tint-4">
+      <h3 class="section-title"><span class="sec-ico">🕰️</span>首播年代分布</h3>
+      <div id="decade-stats"></div>
+      <p id="decade-note" class="stats-note hidden"></p>
+    </div>
+
+    <div class="stat-section tint-5">
+      <h3 class="section-title"><span class="sec-ico">🌱</span>首播最早 Top 10</h3>
+      <ol id="earliest-list" class="longest-list"></ol>
+    </div>
+
+    <div class="stat-section tint-6">
+      <h3 class="section-title"><span class="sec-ico">✨</span>首播最新 Top 10</h3>
+      <ol id="latest-list" class="longest-list"></ol>
+    </div>
+
+    <div class="stat-section tint-1">
+      <h3 class="section-title"><span class="sec-ico">📦</span>集数区间分布</h3>
+      <div id="eps-bucket-stats"></div>
+    </div>
+
+    <div class="stat-section tint-2">
+      <h3 class="section-title"><span class="sec-ico">🍰</span>各时期平均集数</h3>
+      <div id="period-avg-stats"></div>
+    </div>
+
+    <div class="stat-section tint-3">
+      <h3 class="section-title"><span class="sec-ico">💖</span>最爱首播年份 Top 5</h3>
+      <div id="top-years-stats"></div>
+    </div>
+
+    <div class="stat-section tint-4">
+      <h3 class="section-title"><span class="sec-ico">⭐</span>我的评分 Top 10</h3>
+      <ol id="rating-list" class="longest-list"></ol>
+      <p id="rating-empty" class="stats-note hidden">还没有给任何番打过分。在编辑弹窗里填「我的评分」就会出现在这里。</p>
+    </div>
+
+    <div class="stat-section tint-5">
+      <h3 class="section-title"><span class="sec-ico">🏷️</span>标签排行</h3>
+      <div id="tag-stats"></div>
+      <p id="tag-stats-empty" class="stats-note hidden">还没有标签。在编辑弹窗里给番打上标签，这里就会有排行。</p>
+    </div>
+
+    <div class="stat-section tint-6">
+      <h3 class="section-title"><span class="sec-ico">💞</span>最长情系列 Top 10</h3>
+      <ol id="series-top-list" class="longest-list"></ol>
+      <p id="series-top-empty" class="stats-note hidden">还没有多部作品的系列。在编辑弹窗里给同系列的番填上同一个系列名，这里就会有排行。</p>
+    </div>
+
+    <div class="stat-section tint-2">
+      <h3 class="section-title"><span class="sec-ico">🔢</span>系列总集数 Top 10</h3>
+      <ol id="series-eps-list" class="longest-list"></ol>
+      <p id="series-eps-empty" class="stats-note hidden">还没有带集数的记录。</p>
+    </div>
+
+    <!-- 年度报告海报（仅主人可见） -->
+    <div id="poster-controls" class="poster-controls stat-section tint-1 hidden">
+      <h3 class="section-title"><span class="sec-ico">🖼️</span>年度报告海报</h3>
+      <div class="poster-bar">
+        <select id="poster-period"></select>
+        <button id="btn-poster" class="btn btn-primary">生成年度报告</button>
+        <button id="btn-poster-download" class="btn btn-ghost hidden">⬇ 下载 PNG</button>
+      </div>
+      <canvas id="poster-canvas" class="poster-canvas hidden" width="1080" height="1440"></canvas>
+    </div>
+  </section>
+
+  <!-- 访客记录（仅主人可见，标签和视图都按主人身份显隐） -->
+  <section id="view-visits" class="hidden">
+    <div class="visits-head">
+      <h3 class="section-title">访客记录</h3>
+      <button id="btn-clear-visits" class="btn btn-danger">清空记录</button>
+    </div>
+    <p class="stats-note">只有你能看到这里：谁在什么时候、用什么设备、从哪里打开过番剧录。未登录的访客身份无从得知，只记为「游客」。</p>
+    <div id="visits-list" class="visits-list"></div>
+    <p id="visits-empty" class="empty-tip hidden">暂无访客记录。</p>
+  </section>
+</main>
+<!-- 底部主导航（phase 31 重构）：5 个大区 -->
+<nav id="bottom-nav" class="bottom-nav hidden">
+  <button id="bn-home" class="bn-item"><img class="bn-icon" src="nav-home.png" alt=""><span>首页</span></button>
+  <button id="bn-lib" class="bn-item"><img class="bn-icon" src="nav-catalogue.png" alt=""><span>收藏库</span></button>
+  <button id="bn-dis" class="bn-item"><img class="bn-icon" src="nav-guide.png" alt=""><span>发现</span></button>
+  <button id="bn-stats" class="bn-item"><img class="bn-icon" src="nav-stats.png" alt=""><span>统计</span></button>
+  <button id="btn-settings" class="bn-item"><span class="bn-emoji">⚙️</span><span>设置</span></button>
+</nav>
+
+
+<footer class="app-footer"><div class="footer-note">番剧录 · 个人小应用</div></footer>
+
+<!-- 详情面板：点任意卡片打开的全屏 sheet（不是新页面），内容由 app.js 渲染 -->
+<div id="detail-overlay" class="detail-overlay hidden">
+  <div id="detail-backdrop" class="detail-backdrop"></div>
+  <div class="detail-sheet" role="dialog" aria-modal="true" aria-label="详情">
+    <button id="detail-close" class="detail-close" type="button" aria-label="关闭详情">✕</button>
+    <div id="detail-body" class="detail-body"></div>
+  </div>
+</div>
+
+<!-- 设置面板：外观（下雪/深色）、默认进入页、本地数据（待传修改与上传） -->
+<div id="settings-overlay" class="detail-overlay hidden">
+  <div id="settings-backdrop" class="detail-backdrop"></div>
+  <div class="detail-sheet" role="dialog" aria-modal="true" aria-label="设置">
+    <button id="settings-close" class="detail-close" type="button" aria-label="关闭设置">✕</button>
+    <div class="detail-body">
+      <h2 class="settings-title">⚙ 设置</h2>
+      <div class="settings-row">
+        <div class="settings-label">👤 账号<span class="settings-desc" id="set-account-info">—</span></div>
+        <span class="settings-actions">
+          <button id="set-login" class="btn btn-primary">用 Google 登录</button>
+          <button id="set-logout" class="btn btn-ghost hidden">退出登录</button>
+        </span>
+      </div>
+      <div class="settings-row">
+        <div class="settings-label">📤 导出 Excel<span class="settings-desc">把全部记录导成和原表格一样的 Excel（仅主人）</span></div>
+        <span class="settings-actions">
+          <button id="btn-export" class="btn btn-primary">导出</button>
+        </span>
+      </div>
+      <div class="settings-row">
+        <div class="settings-label">🧩 应用补全数据<span class="settings-desc">把待补的封面、简介、首播日期填进记录（仅主人，有待补时才亮）</span></div>
+        <span class="settings-actions">
+          <button id="btn-enrich" class="btn btn-ghost hidden">应用补全数据</button>
+        </span>
+      </div>
+      <div class="settings-row" id="set-row-visits">
+        <div class="settings-label">🕵 访客记录<span class="settings-desc">谁在什么时候、用什么设备打开过番剧录（仅主人）</span></div>
+        <span class="settings-actions">
+          <button id="set-visits" class="btn btn-ghost">查看</button>
+        </span>
+      </div>
+      <div class="settings-row">
+        <div class="settings-label">❄️ 下雪特效<span class="settings-desc">全局飘雪，所有页面都有，随时可关</span></div>
+        <button id="set-snow" class="btn btn-ghost" role="switch">关</button>
+      </div>
+      <div class="settings-row">
+        <div class="settings-label">🌙 深色模式<span class="settings-desc">和顶栏的月亮按钮是同一个开关</span></div>
+        <button id="set-theme" class="btn btn-ghost" role="switch">关</button>
+      </div>
+      <div class="settings-row">
+        <div class="settings-label">🏠 打开时默认进入<span class="settings-desc">下次打开应用先显示的页面</span></div>
+        <span class="settings-actions">
+          <button id="set-start-home" class="btn btn-ghost">主页</button>
+          <button id="set-start-catalogue" class="btn btn-ghost">全部目录</button>
+        </span>
+      </div>
+      <div class="settings-row">
+        <div class="settings-label">💾 本地数据<span class="settings-desc" id="set-local-info">—</span></div>
+        <span class="settings-actions">
+          <button id="set-upload-now" class="btn btn-primary hidden">上传到云端</button>
+        </span>
+      </div>
+      <div class="settings-row">
+        <div class="settings-label">🧹 重置本地数据<span class="settings-desc">清掉本机存的快照重新从云端拉一份（云端不受影响）；目录里出现重复番时用它修</span></div>
+        <span class="settings-actions">
+          <button id="set-reset-local" class="btn btn-ghost">重置</button>
+        </span>
+      </div>
+      <button id="settings-close-2" class="btn btn-primary settings-close-bottom">关闭</button>
+      <p class="settings-version">番剧录 v37</p>
+    </div>
+  </div>
+</div>
+
+<!-- 全局下雪特效画布（设置里可关） -->
+<canvas id="snow-canvas" class="snow-canvas hidden"></canvas>
+
+<!-- 回到顶部（滚动一段后出现） -->
+<button id="btn-top" class="btn-top hidden" title="回到顶部" aria-label="回到顶部">⬆</button>
+
+<!-- 新增 / 编辑 -->
+<dialog id="record-dialog">
+  <form id="record-form" method="dialog">
+    <h3 id="dialog-title">记一部</h3>
+    <label>片名<input id="f-name" required maxlength="120" placeholder="例如：孤独摇滚！"></label>
+    <label>集数<input id="f-episodes" type="number" min="0" max="9999" placeholder="可留空"></label>
+    <label>看完日期<input id="f-date" type="date"></label>
+    <label>发布时间<input id="f-release" type="date"></label>
+    <label>时期
+      <select id="f-status"><!-- 选项由 app.js 按「2019~2023 + 2024 起至今年+2 + 数据中出现的时期」动态生成 --></select>
+    </label>
+    <label class="checkbox"><input id="f-rewatch" type="checkbox"> 这是二刷</label>
+    <label>观看次数<input id="f-watchno" type="number" min="1" max="99" step="1" placeholder="第几遍看，一般是 1"></label>
+    <label class="checkbox"><input id="f-favorite" type="checkbox"> 收藏 ★</label>
+    <label class="checkbox"><input id="f-unfinished" type="checkbox"> 没看完（只看了一部分）</label>
+    <label>系列<input id="f-series" type="text" maxlength="60" list="series-suggestions" placeholder="可留空，如：物语系列"><datalist id="series-suggestions"></datalist></label>
+    <label>我的评分<input id="f-rating" type="number" min="1" max="10" step="0.1" placeholder="1 ~ 10，可留空，如 9.0"></label>
+    <label>标签<input id="f-tags" type="text" maxlength="200" placeholder="用逗号分隔，如：异世界，治愈"></label>
+    <div id="tag-presets" class="tag-presets"></div>
+    <label>备注<input id="f-note" type="text" maxlength="200" placeholder="可留空"></label>
+    <label>简介<textarea id="f-summary" rows="4" maxlength="2000" placeholder="可留空，作品简介"></textarea></label>
+    <label>封面链接<input id="f-cover" type="text" placeholder="可留空，填图片网址"></label>
+    <div class="dialog-actions">
+      <button type="button" id="btn-delete" class="btn btn-danger hidden">删除</button>
+      <span class="spacer"></span>
+      <button type="button" id="btn-cancel" class="btn btn-ghost">取消</button>
+      <button type="submit" class="btn btn-primary">保存</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 媒体（GalGame / 小说 / 漫画）新增 / 编辑 -->
+<dialog id="media-dialog">
+  <form id="media-form" method="dialog">
+    <h3 id="media-dialog-title">记一条</h3>
+    <label>名称<input id="m-name" required maxlength="120" placeholder="例如：千恋万花"></label>
+    <label><span id="m-release-label">发售日期</span><input id="m-release" type="date"></label>
+    <label><span id="m-finished-label">通关日期</span><input id="m-finished" type="date"></label>
+    <label id="m-count-row"><span id="m-count-label">卷数</span><input id="m-count" type="number" min="0" max="9999" placeholder="可留空"></label>
+    <label class="checkbox"><input id="m-favorite" type="checkbox"> 收藏 ★</label>
+    <label>我的评分<input id="m-rating" type="number" min="1" max="10" step="0.1" placeholder="1 ~ 10，可留空，如 9.0"></label>
+    <label>系列<input id="m-series" type="text" maxlength="60" list="media-series-suggestions" placeholder="可留空"><datalist id="media-series-suggestions"></datalist></label>
+    <label>备注<input id="m-note" type="text" maxlength="200" placeholder="可留空"></label>
+    <label>简介<textarea id="m-summary" rows="4" maxlength="2000" placeholder="可留空，作品简介"></textarea></label>
+    <label>封面链接<input id="m-cover" type="text" placeholder="可留空，填图片网址"></label>
+    <div class="dialog-actions">
+      <button type="button" id="btn-media-delete" class="btn btn-danger hidden">删除</button>
+      <span class="spacer"></span>
+      <button type="button" id="btn-media-cancel" class="btn btn-ghost">取消</button>
+      <button type="submit" class="btn btn-primary">保存</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="firebase-config.js"></script>
+<script src="seed-data.js"></script>
+<!-- xlsx（SheetJS）不在首屏加载，点导出时由 app.js 动态加载 -->
+<!-- Firebase compat SDK（通过 gstatic CDN 引入，无需构建步骤） -->
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+<script src="app.js"></script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW 注册失败', e));
+    });
+  }
+</script>
+</body>
+</html>
