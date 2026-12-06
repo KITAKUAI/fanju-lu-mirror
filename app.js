@@ -497,6 +497,7 @@
     }
   }
   function openSettings() {
+    if (detailCtx) hideDetail();   // v54：详情开着时点底部「设置」，先关详情再开设置
     refreshSettingsUI();
     if (els.settingsOverlay) els.settingsOverlay.classList.remove('hidden');
   }
@@ -1245,6 +1246,9 @@
     // phase 31 补：设置面板开着时点底部导航/二级条切换栏目，设置自动关掉，
     // 不用先手动关设置再切换（用户在镜像站试用时提出）。
     closeSettings();
+    // v54：详情面板开着时点底部导航/二级条（导航在面板之上、点得到），先关详情再跳转，
+    // 不再切了栏目还被详情盖住。所有栏目入口都走 setView，一处生效。
+    if (detailCtx) hideDetail();
     // 门禁：还没选登录方式时，全部目录/统计/收藏/想看等进不去——留在主页并提示先选
     if ((view === 'catalogue' || view === 'stats' || view === 'favorites' || view === 'watchlist' ||
          view === 'unfinished' || view === 'sequels' || view === 'seasons' || view === 'series' || view === 'onthisday' ||
@@ -2076,11 +2080,16 @@
       try { history.back(); } catch (e) { detailPopSuppressed = false; }
     }
   }
-  // 后退关面板（popstate 里调用）：历史指针已经退回，只需隐藏面板并把记账对齐当前视图
-  function closeDetailFromHistory() {
+  // 只隐藏面板、不动历史指针：导航切栏目时用。详情那条历史条目留在栈里，
+  // 之后后退/前进落到它上面时 restoreNav 只还原条目里的视图，不会重开面板。
+  function hideDetail() {
     detailCtx = null;
     detailPushed = false;
     els.detailOverlay.classList.add('hidden');
+  }
+  // 后退关面板（popstate 里调用）：历史指针已经退回，只需隐藏面板并把记账对齐当前视图
+  function closeDetailFromHistory() {
+    hideDetail();
     lastNavJSON = JSON.stringify(navSnapshot());
   }
   els.detailClose.addEventListener('click', closeDetail);
