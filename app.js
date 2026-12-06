@@ -975,7 +975,7 @@
     btnRandom: $('btn-random'), randomResult: $('random-result'),
     btnFiltersToggle: $('btn-filters-toggle'), filtersBody: $('filters-body'),
     wlAddBox: $('wl-add-box'), wlName: $('wl-name'), wlNote: $('wl-note'), wlCover: $('wl-cover'),
-    wlTabCount: $('wl-tab-count'),
+    wlTabCount: $('wl-tab-count'), btnToolsToggle: $('btn-tools-toggle'), toolsFold: $('tools-fold'),
     seasonTagFold: $('season-tag-fold'),
     btnWlAdd: $('btn-wl-add'), wlList: $('wl-list'), wlEmpty: $('wl-empty'),
     wlCountText: $('wl-count-text'),
@@ -1424,16 +1424,36 @@
     seasonToolsCollapsed = !seasonToolsCollapsed;
     applyToolsCollapsed();
   });
+  // 片库工具栏收起/展开（v50）：下滑自动收起（单向），展开只能手动点按钮
+  let catFolded = false;
+  function applyCatFold() {
+    if (els.toolsFold) els.toolsFold.classList.toggle('fold-closed', catFolded);
+    if (els.btnToolsToggle) {
+      els.btnToolsToggle.textContent = catFolded ? '展开 ▾' : '收起 ▴';
+      els.btnToolsToggle.setAttribute('aria-expanded', catFolded ? 'false' : 'true');
+    }
+  }
+  if (els.btnToolsToggle) els.btnToolsToggle.addEventListener('click', () => {
+    catFolded = !catFolded;
+    applyCatFold();
+  });
   if (els.setVisits) els.setVisits.addEventListener('click', () => {
     closeSettings();
     setView('visits');
   });
-  // 回到顶部按钮（phase 30 起共用这个滚动监听）。
-  // v49：滚动不再切换任何折叠（曾让吸顶工具栏改高度引发抽搐）；这里只管回到顶部按钮。
-  // 片库只剩搜索行吸顶、其余随页面滚走（纯 CSS）；导视工具区只用手动按钮收起/展开。
+  // 回到顶部 + 工具栏单向自动收起（v50）：下滑超过阈值就收起当前页的工具栏，
+  // 回滚不自动展开（展开只能点各自的展开按钮）——单向切换不会来回振荡；
+  // 且折叠的是普通文档流里的部分，吸顶行本身高度不变，不会抽搐。
+  let lastScrollY = window.scrollY || 0;
   window.addEventListener('scroll', () => {
     const y = window.scrollY || 0;
+    const dy = y - lastScrollY;
+    lastScrollY = y;
     if (els.btnTop) els.btnTop.classList.toggle('hidden', y < 600);
+    if (dy > 4 && y > 60) {
+      if (!els.viewCatalogue.classList.contains('hidden') && !catFolded) { catFolded = true; applyCatFold(); }
+      if (!els.viewSeasons.classList.contains('hidden') && !seasonToolsCollapsed) { seasonToolsCollapsed = true; applyToolsCollapsed(); }
+    }
   }, { passive: true });
   if (els.btnTop) {
     els.btnTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
@@ -2532,7 +2552,7 @@
       el.textContent = (target == null || isNaN(target)) ? '–' : fmt(target);
       return;
     }
-    const dur = 650;
+    const dur = 1000;
     const t0 = performance.now();
     const step = (t) => {
       const p = Math.min(1, (t - t0) / dur);

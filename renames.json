@@ -732,12 +732,6 @@
   "newSeries": "物理魔法使马修"
  },
  {
-  "oldName": "物语系列",
-  "newName": "化物语",
-  "oldSeries": "物语系列",
-  "newSeries": "物语系列"
- },
- {
   "oldName": "铃音",
   "newName": "玲音",
   "oldSeries": "玲音",
@@ -946,5 +940,11 @@
   "newName": "龙王的工作！",
   "oldSeries": "龙王的工作",
   "newSeries": "龙王的工作！"
+ },
+ {
+  "oldName": "化物语",
+  "newName": "物语系列",
+  "oldSeries": "物语系列",
+  "newSeries": "物语系列"
  }
 ]

@@ -115,8 +115,10 @@
       <div class="tools-row1">
         <input id="search" type="search" placeholder="搜索片名…" autocomplete="off">
         <p id="result-count" class="result-count"></p>
+        <button id="btn-tools-toggle" class="btn btn-ghost" aria-expanded="true">收起 ▴</button>
       </div>
     <div id="catalogue-tools">
+      <div id="tools-fold" class="fold"><div class="fold-inner">
       <div class="toolbar">
         <button id="btn-add" class="btn btn-primary">＋ 记一部</button>
         <select id="sort">
@@ -147,6 +149,7 @@
       </div>
       <div id="filters-body" class="fold fold-closed"><div class="fold-inner">
         <div id="tag-filters" class="chips tag-filter-row hidden"></div>
+      </div></div>
       </div></div>
     </div>
     <div id="seed-box" class="seed-box hidden">
@@ -187,7 +190,7 @@
 
   <!-- 新番导视 -->
   <section id="view-seasons" class="hidden">
-    <div class="sticky-tools" id="season-tools">
+    <div id="season-tools">
       <div class="tools-slim">
         <span class="tools-slim-title">新番导视</span>
         <p id="season-count-text" class="result-count"></p>
@@ -448,7 +451,7 @@
         </span>
       </div>
       <button id="settings-close-2" class="btn btn-primary settings-close-bottom">关闭</button>
-      <p class="settings-version">番剧录 v49</p>
+      <p class="settings-version">番剧录 v50</p>
     </div>
   </div>
 </div>
