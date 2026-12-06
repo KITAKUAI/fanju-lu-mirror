@@ -270,7 +270,7 @@
     period: 'all',            // all | 某个时期（如 2019~2023 / 2027） | rewatch
     sort: 'date-asc',         // 默认：看完时间从旧到新
     tag: null,                // 当前按标签筛选（null = 不按标签筛）
-    catalogueView: 'list',    // 全部目录展示方式：list 列表 | wall 海报墙 | series 系列
+    catalogueView: 'series',  // 全部目录展示方式：默认系列（v48）| list 列表 | wall 海报墙 | series 系列
     mediaKind: 'game',        // 媒体视图当前类型：game | novel | manga
     mediaQuery: '',           // 媒体视图的搜索词
     mediaSeriesName: null,    // 媒体视图里打开的系列名（null = 看全部）
@@ -279,14 +279,9 @@
     guideTag: null,           // 新番导视当前按标签筛选（null = 不按标签筛）
     seriesName: null          // 系列详情视图当前打开的系列名
   };
-  // 全部目录展示方式记在 localStorage 里，下次打开保持上次的选择
+  // v48：每次打开默认系列视图（不再读上次的选择）；会话内切换照常，
+  // 从底部导航「片库」进来时也回到系列视图。
   const CATALOGUE_VIEW_KEY = 'fanju-catalogue-view';
-  try {
-    const savedView = window.localStorage && window.localStorage.getItem(CATALOGUE_VIEW_KEY);
-    if (savedView === 'wall' || savedView === 'series') {
-      state.catalogueView = savedView;
-    }
-  } catch (e) { /* localStorage 不可用时默认列表 */ }
 
   // ---------- 深色模式 ----------
   // 主题存在 localStorage('fanju-theme')；index.html 里有段内联脚本在样式加载前
@@ -535,8 +530,8 @@
   let formVerdict = '';   // 记番表单里的赞/踩选择（phase 41）：'' | 'like' | 'dislike'
   function setFormVerdict(v) {
     formVerdict = (v === 'like' || v === 'dislike') ? v : '';
-    if (els.fLike) els.fLike.classList.toggle('btn-primary', formVerdict === 'like');
-    if (els.fDislike) els.fDislike.classList.toggle('btn-primary', formVerdict === 'dislike');
+    if (els.fLike) { els.fLike.classList.toggle('btn-primary', formVerdict === 'like'); els.fLike.classList.toggle('selected', formVerdict === 'like'); }
+    if (els.fDislike) { els.fDislike.classList.toggle('btn-primary', formVerdict === 'dislike'); els.fDislike.classList.toggle('selected', formVerdict === 'dislike'); }
   }
   let mediaItems = [];           // [{id, kind, name, coverUrl, releaseDate, finishedDate, count, rating, note, favorite, series, createdAt}]
   let mediaAvailable = true;     // 集合/规则还没上线时置 false，界面优雅降级
@@ -795,6 +790,9 @@
       } else if (op.op === 'wl-del') {
         const i = base.findIndex((w) => w.id === op.id);
         if (i !== -1) base.splice(i, 1);
+      } else if (op.op === 'wl-update') {
+        const hit = base.find((w) => w.id === op.id);
+        if (hit) Object.assign(hit, op.data);
       }
     }
     return base;
@@ -823,6 +821,38 @@
     queueOp({ op: 'wl-del', id });
     applyLocalWatchlistChange();
   }
+  // 改一条想看的字段（赞/踩/收藏，v48）：本地条目折进它的 wl-add 操作；
+  // 主人直写场合直接更新云端；其余排一条 wl-update，等主人同意上传时执行。
+  async function updateWatchlistSmart(id, data) {
+    if (!canEditLocal() || !db) return;
+    if (String(id).indexOf('local-') === 0) {
+      const ops = loadPendingOps();
+      const add = ops.find((o) => o.op === 'wl-add' && o.tempId === id);
+      if (add) { Object.assign(add.data, data); savePendingOps(ops); }
+      applyLocalWatchlistChange();
+      return;
+    }
+    if (ownerDirect()) {
+      try { await db.collection('watchlist').doc(id).update(data); } catch (e) { /* 云端快照会纠正显示 */ }
+      return;
+    }
+    const ops = loadPendingOps();
+    const ex = ops.find((o) => o.op === 'wl-update' && o.id === id);
+    if (ex) Object.assign(ex.data, data);
+    else ops.push({ op: 'wl-update', id, data });
+    savePendingOps(ops);
+    uploadPromptDismissed = false;
+    applyLocalWatchlistChange();
+  }
+  function setWatchlistVerdict(id, v) {
+    const w = watchlist.find((x) => x.id === id);
+    if (w) updateWatchlistSmart(id, { verdict: w.verdict === v ? '' : v });
+  }
+  function toggleWatchlistFavorite(id) {
+    const w = watchlist.find((x) => x.id === id);
+    if (w) updateWatchlistSmart(id, { favorite: !w.favorite });
+  }
+
   // 能直写云端的场合：主人本人 + 联网 + 队列里没有攒着的修改（保顺序）。
   function ownerDirect() {
     return canEdit() && !cloudSkipped && loadPendingOps().length === 0 &&
@@ -853,6 +883,8 @@
             }
           } else if (op.op === 'wl-del') {
             await db.collection('watchlist').doc(op.id).delete();
+          } else if (op.op === 'wl-update') {
+            await db.collection('watchlist').doc(op.id).update(op.data);
           }
         } catch (e) {
           if (e && e.code === 'not-found') {
@@ -942,7 +974,9 @@
     randomHint: $('random-hint'),
     btnRandom: $('btn-random'), randomResult: $('random-result'),
     btnFiltersToggle: $('btn-filters-toggle'), filtersBody: $('filters-body'),
-    wlAddBox: $('wl-add-box'), wlName: $('wl-name'), wlNote: $('wl-note'),
+    wlAddBox: $('wl-add-box'), wlName: $('wl-name'), wlNote: $('wl-note'), wlCover: $('wl-cover'),
+    wlTabCount: $('wl-tab-count'), catalogueTools: $('catalogue-tools'), toolsFold: $('tools-fold'),
+    seasonTagFold: $('season-tag-fold'),
     btnWlAdd: $('btn-wl-add'), wlList: $('wl-list'), wlEmpty: $('wl-empty'),
     wlCountText: $('wl-count-text'),
     posterControls: $('poster-controls'), posterPeriod: $('poster-period'),
@@ -1238,7 +1272,10 @@
   }
   // 点页眉的品牌名（番剧录）从任何视图回到主页
   els.brand.addEventListener('click', () => setView('home'));
-  els.bnLib.addEventListener('click', () => setView('catalogue'));
+  els.bnLib.addEventListener('click', () => {
+    setView('catalogue');
+    if (state.catalogueView !== 'series') els.btnViewSeries.click();   // v48：进片库默认系列视图
+  });
   els.bnGuide.addEventListener('click', () => setView('seasons'));
   els.bnStats.addEventListener('click', () => setView('stats'));
   els.libChipCatalogue.addEventListener('click', () => setView('catalogue'));
@@ -1286,7 +1323,7 @@
     const statsView = $('view-stats');
     if (!statsView) return;
     const EXTRA = ['首播最早', '首播最新', '集数区间', '各时期平均集数',
-      '最爱首播年份', '标签排行', '最长情系列', '系列总集数'];
+      '标签排行', '最长情系列', '系列总集数'];
     let firstExtra = null;
     statsView.querySelectorAll('.stat-section').forEach((sec) => {
       const title = sec.querySelector('.section-title');
@@ -1302,8 +1339,18 @@
       btn.id = 'btn-stats-more';
       btn.textContent = '更多统计 ▾';
       firstExtra.parentNode.insertBefore(btn, firstExtra);
+      // v48：把折叠区块整体搬进一个 fold 容器，展开/收起走 grid 行高动画
+      const fold = document.createElement('div');
+      fold.className = 'fold fold-closed';
+      fold.id = 'stats-more-fold';
+      const foldInner = document.createElement('div');
+      foldInner.className = 'fold-inner';
+      fold.appendChild(foldInner);
+      firstExtra.parentNode.insertBefore(fold, firstExtra);
+      statsView.querySelectorAll('.stat-section.stats-extra').forEach((sec) => foldInner.appendChild(sec));
       btn.addEventListener('click', () => {
         const open = statsView.classList.toggle('more-open');
+        fold.classList.toggle('fold-closed', !open);
         btn.textContent = open ? '收起更多统计 ▴' : '更多统计 ▾';
       });
     }
@@ -1366,7 +1413,7 @@
   // ---------- 工具栏展开/收起（phase 30） ----------
   let seasonToolsCollapsed = false;
   function applyToolsCollapsed() {
-    if (els.seasonToolsBody) els.seasonToolsBody.classList.toggle('hidden', seasonToolsCollapsed);
+    if (els.seasonToolsBody) els.seasonToolsBody.classList.toggle('fold-closed', seasonToolsCollapsed);
     if (els.btnSeasonToolsToggle) {
       els.btnSeasonToolsToggle.textContent = seasonToolsCollapsed ? '展开 ▾' : '收起 ▴';
       els.btnSeasonToolsToggle.setAttribute('aria-expanded', seasonToolsCollapsed ? 'false' : 'true');
@@ -1385,11 +1432,21 @@
   // 向下翻页（内容往上滑）超过一段距离，目录/导视的大工具栏和顶部导航
   // 自动收起，只留搜索框与计数；重新展开只能点各自的展开按钮。
   let lastScrollY = window.scrollY || 0;
+  let catFolded = false;
+  function applyCatFold() {
+    if (els.toolsFold) els.toolsFold.classList.toggle('fold-closed', catFolded);
+    if (els.catalogueTools) els.catalogueTools.classList.toggle('tools-folded', catFolded);
+  }
   window.addEventListener('scroll', () => {
     const y = window.scrollY || 0;
     if (els.btnTop) els.btnTop.classList.toggle('hidden', y < 600);
-    if (y > lastScrollY + 8 && y > 180) {
+    if (y > lastScrollY + 4 && y > 60) {
+      // 向下滚动：片库工具栏折叠到只剩搜索行；导视工具区也收起
+      if (!catFolded) { catFolded = true; applyCatFold(); }
       if (!seasonToolsCollapsed) { seasonToolsCollapsed = true; applyToolsCollapsed(); }
+    } else if (y < lastScrollY - 4 || y <= 60) {
+      // 向上滚动或回到顶部：完整展开
+      if (catFolded) { catFolded = false; applyCatFold(); }
     }
     lastScrollY = y;
   }, { passive: true });
@@ -1531,6 +1588,8 @@
   // 简介折叠块（记录卡片与导视卡片共用）：默认只露两行，点「简介 ▾」在卡片内展开全文，
   // 不弹窗。简介为空就不渲染任何东西。
   // 统一线性图标（phase 42）：收藏星（实心版，与导航同一套 SVG 语言）
+  const SVG_HEART = '<svg class="v-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path class="hp" d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.29 1.51 4.04 3 5.5l7 7Z"/></svg>';
+  const SVG_HEART_CRACK = '<svg class="v-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path class="hp" d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.29 1.51 4.04 3 5.5l7 7Z"/><path class="cp" d="M12 4.5 10.6 8l2.3 3-1.7 3.5"/></svg>';
   const SVG_STAR = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" ' +
     'stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px">' +
     '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
@@ -1588,8 +1647,8 @@
       '<div class="card-release">首播 ' + esc(r.releaseDate) + '</div>' : '';
     const series = (r.series && String(r.series).trim()) ?
       '<div class="card-release">🗂 系列：' + esc(r.series) + '</div>' : '';
-    const rating = r.verdict === 'like' ? '<div class="card-rating verdict-like">赞</div>' :
-      (r.verdict === 'dislike' ? '<div class="card-rating verdict-dislike">踩</div>' : '');
+    const rating = r.verdict === 'like' ? '<div class="card-rating verdict-like">' + SVG_HEART + ' 赞</div>' :
+      (r.verdict === 'dislike' ? '<div class="card-rating verdict-dislike">' + SVG_HEART_CRACK + ' 踩</div>' : '');
     const tags = (r.tags && r.tags.length) ?
       '<div class="card-tags">' + r.tags.map((t) =>
         '<button class="tag-chip" data-tag="' + esc(t) + '">' + esc(t) + '</button>').join('') + '</div>' : '';
@@ -1637,6 +1696,23 @@
     ).join('');
   }
 
+  // 海报墙卡片逐张弹入（v48）：进入视口时依次浮现；环境不支持就直接显示。
+  function staggerIn(container) {
+    if (!container || typeof IntersectionObserver !== 'function') return;
+    const items = container.querySelectorAll('.tile');
+    if (!items.length) return;
+    items.forEach((el, i) => {
+      el.classList.add('pre-in');
+      el.style.transitionDelay = Math.min(i, 12) * 15 + 'ms';
+    });
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((en) => {
+        if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
+      });
+    }, { threshold: 0.05 });
+    items.forEach((el) => io.observe(el));
+  }
+
   function renderCatalogue() {
     const list = filteredRecords();
     const wallMode = state.catalogueView === 'wall';
@@ -1667,6 +1743,7 @@
     } else if (wallMode) {
       els.cards.innerHTML = '';
       els.wall.innerHTML = list.map(tileHTML).join('');
+      staggerIn(els.wall);
       // 点砖打开详情面板（所有人可看；主人可在详情里继续编辑 / 收藏 / 删除）
       els.wall.querySelectorAll('[data-tile]').forEach((tile) => {
         tile.addEventListener('click', () => openRecordDetail(tile.getAttribute('data-tile')));
@@ -1789,8 +1866,8 @@
     const actions = canEditLocal() ?
       '<button class="btn btn-ghost" data-detail-act="fav">' + (r.favorite ? '取消收藏' : '收藏') + '</button>' +
       '<button class="btn btn-ghost" data-detail-act="wl">' + (inWl ? '✓ 已在想看' : '＋ 想看') + '</button>' +
-      '<button class="btn ' + (r.verdict === 'like' ? 'btn-primary' : 'btn-ghost') + '" data-detail-act="like">赞</button>' +
-      '<button class="btn ' + (r.verdict === 'dislike' ? 'btn-primary' : 'btn-ghost') + '" data-detail-act="dislike">踩</button>' +
+      '<button class="btn btn-ghost verdict-btn' + (r.verdict === 'like' ? ' selected' : '') + '" data-v="like" data-detail-act="like">' + SVG_HEART + ' 赞</button>' +
+      '<button class="btn btn-ghost verdict-btn' + (r.verdict === 'dislike' ? ' selected' : '') + '" data-v="dislike" data-detail-act="dislike">' + SVG_HEART_CRACK + ' 踩</button>' +
       '<button class="btn btn-primary" data-detail-act="edit">编辑</button>' +
       '<button class="btn btn-danger" data-detail-act="del">删除</button>' : '';
     return detailShell({
@@ -2122,7 +2199,7 @@
   if (filtersCollapsed === null) filtersCollapsed = true; // v47：标签筛选默认收起，点「筛选」才展开
   function applyFiltersCollapsed() {
     if (!els.filtersBody || !els.btnFiltersToggle) return;
-    els.filtersBody.classList.toggle('hidden', filtersCollapsed);
+    els.filtersBody.classList.toggle('fold-closed', filtersCollapsed);
     els.btnFiltersToggle.textContent = filtersCollapsed ? '筛选 ▾' : '筛选 ▴';
     els.btnFiltersToggle.setAttribute('aria-expanded', filtersCollapsed ? 'false' : 'true');
   }
@@ -2145,9 +2222,10 @@
       window.localStorage.getItem(GUIDE_TAGS_COLLAPSED_KEY) === '1');
   } catch (e) { /* localStorage 不可用时默认展开 */ }
   function applyGuideTagsCollapsed(hasTags) {
-    if (!els.btnGuideTagsToggle || !els.seasonTagFilters) return;
+    if (!els.btnGuideTagsToggle || !els.seasonTagFold) return;
     els.btnGuideTagsToggle.classList.toggle('hidden', !hasTags);
-    els.seasonTagFilters.classList.toggle('hidden', !hasTags || guideTagsCollapsed);
+    els.seasonTagFold.classList.toggle('hidden', !hasTags);
+    els.seasonTagFold.classList.toggle('fold-closed', !hasTags || guideTagsCollapsed);
     els.btnGuideTagsToggle.textContent = guideTagsCollapsed ? '标签 ▴' : '标签 ▾';
     els.btnGuideTagsToggle.setAttribute('aria-expanded', guideTagsCollapsed ? 'false' : 'true');
   }
@@ -3415,9 +3493,17 @@
     applyLocalWatchlistChange();
   }
 
+  // 加入时间显示：如「12月6日加入」（createdAt 兼容字符串/时间戳/Firestore 时间）
+  function fmtAdded(ts) {
+    const s = fmtVisitTime(ts);
+    const m = s.match(/^\d{4}-(\d{2})-(\d{2})/);
+    return m ? parseInt(m[1], 10) + '月' + parseInt(m[2], 10) + '日加入' : '';
+  }
+
   function renderWatchlist() {
     const edit = canEditLocal();
     els.wlCountText.textContent = '共 ' + watchlist.length + ' 部想看';
+    if (els.wlTabCount) els.wlTabCount.textContent = watchlist.length > 0 ? '（' + watchlist.length + '）' : '';
     els.wlEmpty.classList.toggle('hidden', watchlist.length > 0);
     if (!watchlist.length) {
       els.wlEmpty.textContent = !wlAvailable
@@ -3425,22 +3511,37 @@
         : edit ? '想看清单是空的。在上方输入番名就能加进来。' : '想看清单是空的。';
     }
     els.wlList.innerHTML = watchlist.map((w) => {
-      const dateText = w.createdAt ? fmtVisitTime(w.createdAt).slice(0, 10) : '';
-      const actions = edit ?
-        '<span class="wl-side">' + (dateText ? '<span class="wl-date">' + esc(dateText) + ' 加入</span>' : '') +
+      const added = fmtAdded(w.createdAt);
+      const cover = '<div class="wl-cover"><span class="wl-cover-ph">' + esc(w.name) + '</span>' +
+        (w.coverUrl ? '<img src="' + esc(coverSrc(w.coverUrl)) + '" alt="" loading="lazy" ' +
+          'onerror="this.style.display=\'none\'">' : '') + '</div>';
+      const quick = edit ? '<div class="wl-quick">' +
+        '<button class="mini-btn verdict-btn' + (w.verdict === 'like' ? ' selected' : '') + '" data-v="like" data-wl-like="' + esc(w.id) + '" title="赞">' + SVG_HEART + '</button>' +
+        '<button class="mini-btn verdict-btn' + (w.verdict === 'dislike' ? ' selected' : '') + '" data-v="dislike" data-wl-dislike="' + esc(w.id) + '" title="踩">' + SVG_HEART_CRACK + '</button>' +
+        '<button class="mini-btn fav-btn' + (w.favorite ? ' selected' : '') + '" data-wl-fav="' + esc(w.id) + '" title="收藏">' + SVG_STAR + '</button></div>' : '';
+      const actions = edit ? '<div class="wl-actions">' +
         '<button class="btn btn-primary" data-wl-done="' + esc(w.id) + '">看完了</button>' +
-        '<button class="btn btn-danger" data-wl-del="' + esc(w.id) + '">删除</button></span>' :
-        (dateText ? '<span class="wl-side"><span class="wl-date">' + esc(dateText) + ' 加入</span></span>' : '');
-      return '<div class="wl-row" data-wl-open="' + esc(w.id) + '"><div class="wl-main">' +
+        '<button class="btn btn-danger" data-wl-del="' + esc(w.id) + '">删除</button></div>' : '';
+      return '<article class="wl-card" data-wl-open="' + esc(w.id) + '">' + cover +
         '<div class="wl-name">' + esc(w.name) + '</div>' +
+        (added ? '<div class="wl-added">' + esc(added) + '</div>' : '') +
         (w.note ? '<div class="wl-note">' + esc(w.note) + '</div>' : '') +
-        summaryHTML(w.summary) + '</div>' + actions + '</div>';
+        summaryHTML(w.summary) + quick + actions + '</article>';
     }).join('');
     els.wlList.querySelectorAll('[data-wl-del]').forEach((btn) => {
       btn.addEventListener('click', () => deleteWatchlistItem(btn.getAttribute('data-wl-del')));
     });
     els.wlList.querySelectorAll('[data-wl-done]').forEach((btn) => {
       btn.addEventListener('click', () => watchlistDone(btn.getAttribute('data-wl-done')));
+    });
+    els.wlList.querySelectorAll('[data-wl-like]').forEach((btn) => {
+      btn.addEventListener('click', () => setWatchlistVerdict(btn.getAttribute('data-wl-like'), 'like'));
+    });
+    els.wlList.querySelectorAll('[data-wl-dislike]').forEach((btn) => {
+      btn.addEventListener('click', () => setWatchlistVerdict(btn.getAttribute('data-wl-dislike'), 'dislike'));
+    });
+    els.wlList.querySelectorAll('[data-wl-fav]').forEach((btn) => {
+      btn.addEventListener('click', () => toggleWatchlistFavorite(btn.getAttribute('data-wl-fav')));
     });
     bindSummaryToggles(els.wlList);
     bindCardDetailClicks(els.wlList, 'data-wl-open', openWatchlistDetail);
@@ -3452,12 +3553,14 @@
     const name = els.wlName.value.trim();
     if (!name) { els.wlName.focus(); return; }
     const note = els.wlNote.value.trim();
+    const coverVal = els.wlCover ? els.wlCover.value.trim() : '';
     if (!ownerDirect()) {
       queueOp({ op: 'wl-add', tempId: 'local-wl-' + Date.now(), data: {
-        name: name, note: note, coverUrl: null, releaseDate: null, summary: '', createdAt: visitTimestamp()
+        name: name, note: note, coverUrl: coverVal || null, releaseDate: null, summary: '', createdAt: visitTimestamp()
       } });
       els.wlName.value = '';
       els.wlNote.value = '';
+      if (els.wlCover) els.wlCover.value = '';
       applyLocalWatchlistChange();
       return;
     }
@@ -3465,10 +3568,12 @@
       await db.collection('watchlist').add({
         name: name,
         note: note,
+        coverUrl: coverVal || null,
         createdAt: visitTimestamp()
       });
       els.wlName.value = '';
       els.wlNote.value = '';
+      if (els.wlCover) els.wlCover.value = '';
     } catch (err) {
       alert('加入想看失败：' + err.message);
     }
@@ -3767,6 +3872,30 @@
     return !!findSeasonMatchRecord(it);
   }
 
+  // ---------- 导视新番的赞/踩/收藏（v48）：先存本机（fanju-guide-marks-v1），
+  // 按片名记 {verdict, favorite}；与想看清单是两个动作，互不影响。 ----------
+  const GUIDE_MARKS_KEY = 'fanju-guide-marks-v1';
+  let guideMarks = {};
+  try { guideMarks = JSON.parse(window.localStorage.getItem(GUIDE_MARKS_KEY) || '{}') || {}; } catch (e) { guideMarks = {}; }
+  function saveGuideMarks() {
+    try { window.localStorage.setItem(GUIDE_MARKS_KEY, JSON.stringify(guideMarks)); } catch (e) { /* 忽略 */ }
+  }
+  function guideMarkOf(name) { return guideMarks[name] || { verdict: '', favorite: false }; }
+  function setGuideVerdict(name, v) {
+    const m = guideMarkOf(name);
+    m.verdict = m.verdict === v ? '' : v;
+    guideMarks[name] = m;
+    saveGuideMarks();
+    renderSeasons();
+  }
+  function toggleGuideFavorite(name) {
+    const m = guideMarkOf(name);
+    m.favorite = !m.favorite;
+    guideMarks[name] = m;
+    saveGuideMarks();
+    renderSeasons();
+  }
+
   function seasonCardHTML(it, watched) {
     const meta = [];
     if (it.episodes != null) meta.push('<span class="tag">' + it.episodes + ' 集</span>');
@@ -3790,9 +3919,17 @@
         (inWl ? '✓ 已在想看' : '＋ 想看') + '</button>' +
         '<button class="btn btn-primary" data-season-done="' + esc(it.name) + '">✓ 看过了</button></div>';
     }
+    let quick = '';
+    if (!watched && canEditLocal()) {
+      const gm = guideMarkOf(it.name);
+      quick = '<div class="card-quick">' +
+        '<button class="mini-btn verdict-btn' + (gm.verdict === 'like' ? ' selected' : '') + '" data-v="like" data-season-like="' + esc(it.name) + '" title="赞">' + SVG_HEART + '</button>' +
+        '<button class="mini-btn verdict-btn' + (gm.verdict === 'dislike' ? ' selected' : '') + '" data-v="dislike" data-season-dislike="' + esc(it.name) + '" title="踩">' + SVG_HEART_CRACK + '</button>' +
+        '<button class="mini-btn fav-btn' + (gm.favorite ? ' selected' : '') + '" data-season-fav="' + esc(it.name) + '" title="收藏">' + SVG_STAR + '</button></div>';
+    }
     return '<article class="card" data-season-open="' + esc(it.name) + '">' + cover +
       '<div class="card-title">' + esc(it.name) + '</div>' +
-      '<div class="card-meta">' + meta.join('') + '</div>' + tags + summaryHTML(it.summary) + foot + '</article>';
+      '<div class="card-meta">' + meta.join('') + '</div>' + tags + summaryHTML(it.summary) + quick + foot + '</article>';
   }
 
   // 导视标签筛选行：当前季条目里出现过的标签（带计数），点一下按它筛选、
@@ -3838,6 +3975,15 @@
     els.seasonCards.innerHTML = items.map((it) => seasonCardHTML(it, seasonItemWatched(it))).join('');
     els.seasonCards.querySelectorAll('[data-season-done]').forEach((btn) => {
       btn.addEventListener('click', () => seasonWatched(btn.getAttribute('data-season-done')));
+    });
+    els.seasonCards.querySelectorAll('[data-season-like]').forEach((btn) => {
+      btn.addEventListener('click', () => setGuideVerdict(btn.getAttribute('data-season-like'), 'like'));
+    });
+    els.seasonCards.querySelectorAll('[data-season-dislike]').forEach((btn) => {
+      btn.addEventListener('click', () => setGuideVerdict(btn.getAttribute('data-season-dislike'), 'dislike'));
+    });
+    els.seasonCards.querySelectorAll('[data-season-fav]').forEach((btn) => {
+      btn.addEventListener('click', () => toggleGuideFavorite(btn.getAttribute('data-season-fav')));
     });
     els.seasonCards.querySelectorAll('[data-season-wl]').forEach((btn) => {
       btn.addEventListener('click', () => {
