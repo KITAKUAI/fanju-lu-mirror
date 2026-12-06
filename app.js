@@ -1420,8 +1420,12 @@
     }
     syncToolsTop();
   }
+  // 手动展开工具栏后，浏览器会因内容变高自动上调 scrollY（滚动锚定），
+  // 若立刻被滚动监听当成「下滑」就会刚展开又收起——展开后 800ms 内不自动收起。
+  let foldGuardUntil = 0;
   if (els.btnSeasonToolsToggle) els.btnSeasonToolsToggle.addEventListener('click', () => {
     seasonToolsCollapsed = !seasonToolsCollapsed;
+    if (!seasonToolsCollapsed) foldGuardUntil = performance.now() + 800;
     applyToolsCollapsed();
   });
   // 片库工具栏收起/展开（v50）：下滑自动收起（单向），展开只能手动点按钮
@@ -1435,6 +1439,7 @@
   }
   if (els.btnToolsToggle) els.btnToolsToggle.addEventListener('click', () => {
     catFolded = !catFolded;
+    if (!catFolded) foldGuardUntil = performance.now() + 800;
     applyCatFold();
   });
   if (els.setVisits) els.setVisits.addEventListener('click', () => {
@@ -1450,7 +1455,7 @@
     const dy = y - lastScrollY;
     lastScrollY = y;
     if (els.btnTop) els.btnTop.classList.toggle('hidden', y < 600);
-    if (dy > 4 && y > 60) {
+    if (dy > 4 && y > 60 && performance.now() > foldGuardUntil) {
       if (!els.viewCatalogue.classList.contains('hidden') && !catFolded) { catFolded = true; applyCatFold(); }
       if (!els.viewSeasons.classList.contains('hidden') && !seasonToolsCollapsed) { seasonToolsCollapsed = true; applyToolsCollapsed(); }
     }
