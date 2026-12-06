@@ -971,7 +971,6 @@ body.magic-on .brand-spark { animation: sparkPulse 2.6s ease-in-out infinite; }
 
 /* ---------- v47：片库工具栏三行 + 魔法特效增强 ---------- */
 .tools-row1 { display: flex; align-items: center; gap: 8px; }
-#catalogue-tools { padding-top: 2px; }
 .tools-row1 #search {
   flex: 1; min-width: 0;
   padding: 10px 14px;
@@ -1119,3 +1118,4 @@ button, a, input, select, textarea, [tabindex], .chip, .subchip, .card { outline
   padding: 8px 10px; margin: 0 -4px 8px;
 }
 [data-theme="dark"] .tools-sticky { background: rgba(26, 21, 17, .88); }
+.tools-sticky .fold-inner > :first-child { margin-top: 8px; }
