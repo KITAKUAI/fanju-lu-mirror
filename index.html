@@ -65,7 +65,7 @@
   <section id="view-home" class="hidden">
     <div class="home-hero">
       <h2 class="home-title">番剧录</h2>
-      <p class="home-sub">看完的每一部，都记在这里了。今日も頑張ろうね！</p>
+      <p class="home-sub">认真记录每一部看过的番</p>
       <div class="home-actions">
         <button id="btn-go-catalogue" class="btn btn-primary btn-large"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:19px;height:19px"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg> 进入全部目录</button>
         <button id="btn-go-stats" class="btn btn-ghost btn-large"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:19px;height:19px"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg> 查看统计</button>
@@ -82,7 +82,7 @@
           </div>
         </div>
         <div id="home-auth-guest" class="hidden">
-          <p class="home-auth-title">👤 游客模式 <span class="readonly-badge">本地可编辑</span></p>
+          <p class="home-auth-title">游客模式 <span class="readonly-badge">本地可编辑</span></p>
           <p class="home-auth-sub" id="home-guest-sub">你正在以游客身份浏览，只能看全部目录和统计，不能新增或修改记录。</p>
           <div class="home-auth-actions">
             <button id="btn-login-home-2" class="btn btn-primary">用 Google 登录</button>
@@ -112,7 +112,7 @@
 
   <!-- 全部目录 -->
   <section id="view-catalogue" class="hidden">
-      <div class="tools-row1">
+      <div class="tools-row1 tools-sticky">
         <input id="search" type="search" placeholder="搜索片名…" autocomplete="off">
         <p id="result-count" class="result-count"></p>
         <button id="btn-tools-toggle" class="btn btn-ghost" aria-expanded="true">收起 ▴</button>
@@ -191,7 +191,7 @@
   <!-- 新番导视 -->
   <section id="view-seasons" class="hidden">
     <div id="season-tools">
-      <div class="tools-slim">
+      <div class="tools-slim tools-sticky">
         <span class="tools-slim-title">新番导视</span>
         <p id="season-count-text" class="result-count"></p>
         <button id="btn-season-tools-toggle" class="btn btn-ghost" aria-expanded="true">收起 ▴</button>
@@ -451,7 +451,7 @@
         </span>
       </div>
       <button id="settings-close-2" class="btn btn-primary settings-close-bottom">关闭</button>
-      <p class="settings-version">番剧录 v50</p>
+      <p class="settings-version">番剧录 v51</p>
     </div>
   </div>
 </div>

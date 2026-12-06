@@ -135,55 +135,6 @@ body::before {
   border-radius: 999px;
   white-space: nowrap;
 }
-/* 导航：图标砖（固定方形，图不变形）+ 下方小标签 */
-.tabs {
-  max-width: 1024px;
-  margin: 0 auto;
-  padding: 4px 12px 10px;
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
-}
-.tab {
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--muted);
-  padding: 6px 9px 5px;
-  border-radius: 16px;
-  font-size: 11.5px;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  transition: background 0.24s, color 0.24s, transform 0.16s;
-}
-.tab-icon {
-  width: 40px; height: 40px;
-  flex: none;
-  border-radius: 14px;
-  object-fit: cover;
-  display: block;
-  box-shadow: 0 2px 6px rgba(120, 60, 20, .14);
-}
-.tab-label { line-height: 1.15; white-space: nowrap; }
-.tab:hover { background: var(--accent-soft); }
-.tab.active {
-  background: var(--accent-soft);
-  border-color: var(--border);
-  color: var(--accent-dark);
-  font-weight: 700;
-}
-.tab.active .tab-icon { animation: navPop 0.56s ease; }
-@keyframes navPop {
-  0% { transform: scale(.85); }
-  55% { transform: scale(1.1) rotate(-3deg); }
-  100% { transform: scale(1); }
-}
-.tab:active { transform: scale(.94); }
-/* 门禁未开时的锁定样式（未选登录方式时全部目录/统计不可进） */
-.tab.locked { opacity: .5; }
-.tab.locked .tab-icon { filter: grayscale(.55); }
 .btn.locked { opacity: .55; }
 
 /* ---------- 按钮 ---------- */
@@ -223,18 +174,6 @@ body::before {
 /* ---------- 主区域 ---------- */
 main { flex: 1; width: 100%; max-width: 1024px; margin: 0 auto; padding: 16px; }
 
-.login-view { display: flex; justify-content: center; padding-top: 48px; }
-.login-card {
-  background: var(--login-bg);
-  border-radius: 20px;
-  box-shadow: var(--shadow);
-  padding: 36px 28px;
-  text-align: center;
-  max-width: 420px;
-}
-.login-emoji { font-size: 44px; }
-.login-card h2 { margin: 12px 0 8px; font-size: 20px; }
-.login-card p { color: var(--muted); line-height: 1.7; margin: 0 0 20px; }
 
 /* ---------- 主页 ---------- */
 .home-hero {
@@ -249,18 +188,6 @@ main { flex: 1; width: 100%; max-width: 1024px; margin: 0 auto; padding: 16px; }
 }
 .home-title { font-size: 26px; margin: 18px 0 6px; letter-spacing: 1px; }
 .home-sub { color: var(--muted); line-height: 1.7; margin: 0 0 22px; }
-.home-stats { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-bottom: 26px; }
-.home-chip {
-  background: var(--accent-soft);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 8px 16px;
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-}
-.home-chip-num { font-size: 19px; font-weight: 700; color: var(--accent-dark); }
-.home-chip-label { font-size: 13px; color: var(--muted); }
 .home-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 .home-actions .btn-ghost { border-color: var(--border); color: var(--text); }
 .home-auth {
@@ -286,39 +213,11 @@ main { flex: 1; width: 100%; max-width: 1024px; margin: 0 auto; padding: 16px; }
 .random-hint { color: var(--muted); font-size: 13px; margin: 10px 0 0; }
 
 /* ---------- 全部目录筛选折叠 ---------- */
-.filters-bar { display: flex; justify-content: flex-end; margin-top: 10px; gap: 8px; }
 .filters-toggle { padding: 6px 14px; font-size: 13px; }
 #filters-body .chips:first-child { margin-top: 8px; }
 
 /* ---------- 简洁列表（只留片名 + 日期） ---------- */
-#btn-compact.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-.btn-nav-toggle { padding: 6px 12px; font-size: 13px; white-space: nowrap; }
-.cards.compact-list { display: flex; flex-direction: column; gap: 6px; }
-.compact-row {
-  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
-  background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-  padding: 10px 14px; box-shadow: var(--shadow); cursor: pointer;
-}
-.compact-name { font-weight: 600; }
-.compact-date { color: var(--muted); font-size: 13px; white-space: nowrap; }
 
-/* ---------- 主页统计行：手机上 2×2 网格 ---------- */
-@media (max-width: 640px) {
-  .home-stats {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-    margin-bottom: 22px;
-  }
-  .home-chip {
-    justify-content: center;
-    border-radius: 14px;
-    padding: 8px 10px;
-    min-width: 0;
-  }
-  .home-chip-num { font-size: 17px; }
-  .home-chip-label { font-size: 12px; white-space: nowrap; }
-}
 
 /* ---------- 工具栏 ---------- */
 .toolbar { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -413,46 +312,11 @@ main { flex: 1; width: 100%; max-width: 1024px; margin: 0 auto; padding: 16px; }
 .tag.rewatch { background: #ffe9a8; color: #8a6410; font-weight: 700; }
 .card-actions { margin-top: auto; display: flex; align-items: center; justify-content: flex-end; }
 .card-actions .spacer { flex: 1; }
-.btn-edit {
-  border: none; background: none; color: var(--muted);
-  cursor: pointer; font-size: 13px; padding: 2px 4px;
-}
-.btn-edit:hover { color: var(--accent); }
-/* 收藏星标：主人可点切换；非主人只看到静态 ★ 指示 */
-.btn-fav {
-  border: none; background: none; cursor: pointer;
-  font-size: 19px; line-height: 1; padding: 2px 6px; color: #d8c6ab;
-}
-.btn-fav:hover { color: #f5a623; }
-.btn-fav.active { color: #f5a623; }
 .fav-static { font-size: 16px; line-height: 1; padding: 2px 6px; color: #f5a623; }
 #fav-tab-count { font-size: 11px; }
 .empty-tip { text-align: center; color: var(--muted); padding: 40px 0; }
 
 /* ---------- 统计 ---------- */
-.stat-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 12px;
-}
-.stat-card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  text-align: center;
-  padding: 16px 8px 18px;
-}
-.stat-card:nth-child(1) { background: linear-gradient(150deg, rgba(240, 118, 42, .14), transparent 60%), var(--card); }
-.stat-card:nth-child(2) { background: linear-gradient(150deg, rgba(126, 200, 227, .18), transparent 60%), var(--card); }
-.stat-card:nth-child(3) { background: linear-gradient(150deg, rgba(244, 143, 177, .16), transparent 60%), var(--card); }
-.stat-card:nth-child(4) { background: linear-gradient(150deg, rgba(179, 157, 219, .18), transparent 60%), var(--card); }
-.stat-card:nth-child(5) { background: linear-gradient(150deg, rgba(245, 166, 35, .16), transparent 60%), var(--card); }
-.stat-card:nth-child(6) { background: linear-gradient(150deg, rgba(129, 199, 132, .16), transparent 60%), var(--card); }
-.stat-card:nth-child(7) { background: linear-gradient(150deg, rgba(232, 69, 44, .12), transparent 60%), var(--card); }
-.stat-ico { font-size: 19px; line-height: 1; margin-bottom: 6px; }
-.stat-num { font-size: 30px; font-weight: 800; color: var(--accent); }
-.stat-label { color: var(--muted); font-size: 13px; margin-top: 4px; }
 /* 统计分区卡：柔和粉彩渐变 + 图标标题，逐个淡入上浮 */
 .stat-section {
   background: var(--card);
@@ -463,12 +327,6 @@ main { flex: 1; width: 100%; max-width: 1024px; margin: 0 auto; padding: 16px; }
   margin-top: 18px;
   animation: statIn 0.88s ease backwards;
 }
-.stat-section.tint-1 { background: linear-gradient(135deg, rgba(240, 118, 42, .10), transparent 55%), var(--card); }
-.stat-section.tint-2 { background: linear-gradient(135deg, rgba(126, 200, 227, .13), transparent 55%), var(--card); }
-.stat-section.tint-3 { background: linear-gradient(135deg, rgba(244, 143, 177, .12), transparent 55%), var(--card); }
-.stat-section.tint-4 { background: linear-gradient(135deg, rgba(179, 157, 219, .13), transparent 55%), var(--card); }
-.stat-section.tint-5 { background: linear-gradient(135deg, rgba(129, 199, 132, .12), transparent 55%), var(--card); }
-.stat-section.tint-6 { background: linear-gradient(135deg, rgba(245, 166, 35, .12), transparent 55%), var(--card); }
 #view-stats .stat-section:nth-of-type(2) { animation-delay: 0.064s; }
 #view-stats .stat-section:nth-of-type(3) { animation-delay: 0.128s; }
 #view-stats .stat-section:nth-of-type(4) { animation-delay: 0.192s; }
@@ -489,7 +347,6 @@ main { flex: 1; width: 100%; max-width: 1024px; margin: 0 auto; padding: 16px; }
 .stat-section .section-title { margin: 0 0 12px; }
 .section-title { margin: 26px 0 12px; font-size: 17px; }
 .section-title::before { content: "✦ "; color: var(--accent); }
-.sec-ico { margin-right: 6px; }
 .period-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .period-name { width: 92px; font-size: 14px; color: var(--muted); text-align: right; }
 .period-bar-wrap { flex: 1; background: var(--track); border-radius: 6px; height: 20px; overflow: hidden; }
@@ -776,21 +633,8 @@ dialog::backdrop { background: rgba(60, 30, 10, .35); }
 }
 .wl-add #wl-note { flex: 1 1 160px; }
 .wl-list { display: flex; flex-direction: column; gap: 8px; }
-.wl-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 10px 14px;
-  box-shadow: var(--shadow);
-}
-.wl-main { min-width: 0; }
 .wl-name { font-weight: 600; font-size: 15px; word-break: break-all; }
 .wl-note { color: var(--muted); font-size: 13px; margin-top: 2px; word-break: break-all; }
-.wl-side { margin-left: auto; display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-.wl-date { color: var(--muted); font-size: 12px; white-space: nowrap; margin-right: 4px; }
 
 /* ---------- 年度报告海报 ---------- */
 .poster-controls { margin-top: 18px; }
@@ -818,7 +662,6 @@ dialog::backdrop { background: rgba(60, 30, 10, .35); }
   .wall { grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 8px; }
   .random-card { flex-direction: column; align-items: center; text-align: center; }
   .random-info { text-align: center; }
-  .wl-side { flex-wrap: wrap; justify-content: flex-end; }
 }
 
 /* ---------- 没看完 / 续集状态徽标 ---------- */
@@ -893,14 +736,14 @@ main > section:not(.hidden) { animation: viewIn 0.512s cubic-bezier(.34,1.15,.64
 
 /* 卡片悬停轻抬（仅真鼠标设备） */
 @media (hover: hover) and (pointer: fine) {
-  .card, .tile, .wl-row, .visit-row, .stat-card {
+  .card, .tile, .visit-row {
     transition: transform 0.288s ease, box-shadow 0.288s ease;
   }
-  .card:hover, .tile:hover, .stat-card:hover {
+  .card:hover, .tile:hover {
     transform: translateY(-3px);
     box-shadow: 0 10px 24px rgba(180, 90, 40, .16);
   }
-  [data-theme="dark"] .card:hover, [data-theme="dark"] .tile:hover, [data-theme="dark"] .stat-card:hover {
+  [data-theme="dark"] .card:hover, [data-theme="dark"] .tile:hover {
     box-shadow: 0 10px 24px rgba(0, 0, 0, .45);
   }
 }
@@ -974,7 +817,7 @@ main > section:not(.hidden) { animation: viewIn 0.512s cubic-bezier(.34,1.15,.64
 [data-theme="dark"] .tag.fav-badge { background: #4a3410; color: #f2c879; }
 /* 可点开详情的卡片 / 行 */
 .card[data-detail-record], .card[data-media-open], .card[data-seq-open],
-.card[data-season-open], .wl-row[data-wl-open] { cursor: pointer; }
+.card[data-season-open] { cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -1002,28 +845,6 @@ main > section:not(.hidden) { animation: viewIn 0.512s cubic-bezier(.34,1.15,.64
 body { padding-bottom: env(safe-area-inset-bottom, 0px); }
 
 /* ---------- phase 28：导航紧凑单行 + 工具栏吸顶 + 回到顶部 ---------- */
-.tabs {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-}
-.tabs::-webkit-scrollbar { display: none; }
-.tab { flex: 0 0 auto; }
-.tab-icon { width: 30px; height: 30px; border-radius: 11px; }
-.sticky-tools {
-  position: sticky;
-  top: var(--tools-top, 0px);
-  z-index: 15;
-  background: rgba(255, 247, 240, .92);
-  -webkit-backdrop-filter: blur(14px) saturate(1.5);
-  backdrop-filter: blur(14px) saturate(1.5);
-  border-radius: 0 0 14px 14px;
-  padding: 6px 4px 8px;
-  margin: 0 -4px 8px;
-}
-[data-theme="dark"] .sticky-tools { background: rgba(26, 21, 17, .92); }
 .btn-top {
   position: fixed;
   right: 16px;
@@ -1045,7 +866,6 @@ body { padding-bottom: env(safe-area-inset-bottom, 0px); }
 
 /* ---------- phase 30：工具栏瘦身行与自动收起 ---------- */
 .tools-slim { display: flex; align-items: center; gap: 8px; }
-.tools-slim #search { flex: 1; min-width: 0; }
 .tools-slim .result-count { margin: 0; white-space: nowrap; }
 .tools-slim-title { font-weight: 700; white-space: nowrap; }
 .settings-version { text-align: center; color: var(--muted); font-size: 11px; margin: 10px 0 0; }
@@ -1057,8 +877,6 @@ body { padding-bottom: env(safe-area-inset-bottom, 0px); }
 .bn-item { flex: 1; background: none; border: none; padding: 6px 0 7px; display: flex;
   flex-direction: column; align-items: center; gap: 1px; font-size: 11px; color: var(--muted);
   cursor: pointer; font-family: inherit; }
-.bn-item .bn-icon { width: 24px; height: 24px; }
-.bn-item .bn-emoji { font-size: 19px; line-height: 24px; }
 .bn-item.active { color: var(--accent); font-weight: 700; }
 body { padding-bottom: 64px; }
 .subbar { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 2px 2px; }
@@ -1072,16 +890,7 @@ body { padding-bottom: 64px; }
 :root { --font-num: "Manrope", "PingFang SC", "Microsoft YaHei", sans-serif;
         --font-display: "LXGW WenKai", "PingFang SC", "Microsoft YaHei", serif; }
 .brand h1, .section-title, .series-title { font-family: var(--font-display); letter-spacing: .02em; }
-.stat-num { font-family: var(--font-num); font-weight: 800; color: var(--accent); }
 .bn-svg { width: 24px; height: 24px; }
-.stat-svg { width: 22px; height: 22px; }
-.stat-ico { color: var(--accent); }
-/* 统计英雄卡去彩虹：统一中性底 */
-.stat-card:nth-child(1), .stat-card:nth-child(2), .stat-card:nth-child(3),
-.stat-card:nth-child(4), .stat-card:nth-child(5), .stat-card:nth-child(6),
-.stat-card:nth-child(7) { background: var(--card); }
-/* 统计分区去 tint 渐变：统一卡片底 */
-.stat-section { background: var(--card) !important; }
 /* 取消逐段入场延迟：整页一次淡入 */
 #view-stats .stat-section { animation-delay: 0s !important; }
 /* 更多统计：默认收起（v48 起由 #stats-more-fold 容器做折叠动画） */
@@ -1096,15 +905,6 @@ body { padding-bottom: 64px; }
 .card-rating.verdict-dislike { color: var(--muted); font-weight: 700; }
 
 /* ---------- phase 42：工具栏玻璃质感 + 详情操作栏 + 时期行 ---------- */
-.sticky-tools {
-  background: color-mix(in srgb, var(--card) 76%, transparent) !important;
-  -webkit-backdrop-filter: blur(14px) saturate(1.25);
-  backdrop-filter: blur(14px) saturate(1.25);
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  box-shadow: 0 8px 28px rgba(180, 90, 40, .10);
-  padding: 10px 12px;
-}
 .detail-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 #period-row { padding: 2px 0; }
 #period-filters { flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
@@ -1170,16 +970,7 @@ body.magic-on .brand-spark { animation: sparkPulse 2.6s ease-in-out infinite; }
 }
 
 /* ---------- v47：片库工具栏三行 + 魔法特效增强 ---------- */
-.tools-row1 {
-  display: flex; align-items: center; gap: 8px;
-  position: sticky; top: var(--tools-top, 0px); z-index: 15;
-  background: rgba(255, 247, 240, .92);
-  -webkit-backdrop-filter: blur(14px) saturate(1.5);
-  backdrop-filter: blur(14px) saturate(1.5);
-  border-radius: 0 0 14px 14px;
-  padding: 8px 4px; margin: 0 -4px 8px;
-}
-[data-theme="dark"] .tools-row1 { background: rgba(26, 21, 17, .92); }
+.tools-row1 { display: flex; align-items: center; gap: 8px; }
 #catalogue-tools { padding-top: 2px; }
 .tools-row1 #search {
   flex: 1; min-width: 0;
@@ -1315,12 +1106,16 @@ button, a, input, select, textarea, [tabindex], .chip, .subchip, .card { outline
 /* ---------- v50：全局去蓝框/高亮、导视 slim 行单独吸顶 ---------- */
 * { -webkit-tap-highlight-color: transparent; }
 *:focus, *:focus-visible { outline: none !important; }
-#season-tools .tools-slim {
+
+/* ---------- v51：工具栏吸顶统一类（片库搜索行 / 导视 slim 行共用一处） ---------- */
+.tools-sticky {
   position: sticky; top: var(--tools-top, 0px); z-index: 15;
-  background: rgba(255, 247, 240, .92);
-  -webkit-backdrop-filter: blur(14px) saturate(1.5);
-  backdrop-filter: blur(14px) saturate(1.5);
-  border-radius: 0 0 14px 14px;
-  padding: 8px 4px; margin: 0 -4px 8px;
+  background: color-mix(in srgb, var(--card) 76%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.25);
+  backdrop-filter: blur(14px) saturate(1.25);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: 0 8px 28px rgba(180, 90, 40, .10);
+  padding: 8px 10px; margin: 0 -4px 8px;
 }
-[data-theme="dark"] #season-tools .tools-slim { background: rgba(26, 21, 17, .92); }
+[data-theme="dark"] .tools-sticky { background: rgba(26, 21, 17, .88); }
