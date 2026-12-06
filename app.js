@@ -975,7 +975,7 @@
     btnRandom: $('btn-random'), randomResult: $('random-result'),
     btnFiltersToggle: $('btn-filters-toggle'), filtersBody: $('filters-body'),
     wlAddBox: $('wl-add-box'), wlName: $('wl-name'), wlNote: $('wl-note'), wlCover: $('wl-cover'),
-    wlTabCount: $('wl-tab-count'), catalogueTools: $('catalogue-tools'), toolsFold: $('tools-fold'),
+    wlTabCount: $('wl-tab-count'),
     seasonTagFold: $('season-tag-fold'),
     btnWlAdd: $('btn-wl-add'), wlList: $('wl-list'), wlEmpty: $('wl-empty'),
     wlCountText: $('wl-count-text'),
@@ -1428,27 +1428,12 @@
     closeSettings();
     setView('visits');
   });
-  // 回到顶部 + 工具栏自动收起（phase 30 合并为一个滚动监听）：
-  // 向下翻页（内容往上滑）超过一段距离，目录/导视的大工具栏和顶部导航
-  // 自动收起，只留搜索框与计数；重新展开只能点各自的展开按钮。
-  let lastScrollY = window.scrollY || 0;
-  let catFolded = false;
-  function applyCatFold() {
-    if (els.toolsFold) els.toolsFold.classList.toggle('fold-closed', catFolded);
-    if (els.catalogueTools) els.catalogueTools.classList.toggle('tools-folded', catFolded);
-  }
+  // 回到顶部按钮（phase 30 起共用这个滚动监听）。
+  // v49：滚动不再切换任何折叠（曾让吸顶工具栏改高度引发抽搐）；这里只管回到顶部按钮。
+  // 片库只剩搜索行吸顶、其余随页面滚走（纯 CSS）；导视工具区只用手动按钮收起/展开。
   window.addEventListener('scroll', () => {
     const y = window.scrollY || 0;
     if (els.btnTop) els.btnTop.classList.toggle('hidden', y < 600);
-    if (y > lastScrollY + 4 && y > 60) {
-      // 向下滚动：片库工具栏折叠到只剩搜索行；导视工具区也收起
-      if (!catFolded) { catFolded = true; applyCatFold(); }
-      if (!seasonToolsCollapsed) { seasonToolsCollapsed = true; applyToolsCollapsed(); }
-    } else if (y < lastScrollY - 4 || y <= 60) {
-      // 向上滚动或回到顶部：完整展开
-      if (catFolded) { catFolded = false; applyCatFold(); }
-    }
-    lastScrollY = y;
   }, { passive: true });
   if (els.btnTop) {
     els.btnTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
